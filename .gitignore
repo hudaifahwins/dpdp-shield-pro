@@ -1,0 +1,13 @@
+bin/
+*.exe
+*.db
+*.db-wal
+*.db-shm
+.env
+deploy/.env
+web/node_modules/
+tests/node_modules/
+ml-sidecar/.venv/
+ml-sidecar/__pycache__/
+.pytest_cache/
+internal/ui/dist/assets/

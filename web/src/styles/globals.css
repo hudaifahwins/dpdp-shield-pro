@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --background: oklch(0.985 0.003 247);
+  --foreground: oklch(0.18 0.022 252);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.022 252);
+  --muted: oklch(0.96 0.005 247);
+  --muted-foreground: oklch(0.48 0.02 252);
+  --border: oklch(0.905 0.008 247);
+  --primary: oklch(0.49 0.18 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --verified: oklch(0.54 0.15 156);
+  --verified-soft: oklch(0.95 0.04 156);
+  --danger: oklch(0.56 0.21 16);
+  --danger-soft: oklch(0.96 0.04 16);
+  --warning: oklch(0.64 0.16 68);
+  --warning-soft: oklch(0.96 0.04 75);
+}
+
+.dark {
+  --background: oklch(0.14 0.015 255);
+  --foreground: oklch(0.95 0.006 247);
+  --card: oklch(0.18 0.016 255);
+  --card-foreground: oklch(0.95 0.006 247);
+  --muted: oklch(0.22 0.016 255);
+  --muted-foreground: oklch(0.68 0.015 247);
+  --border: oklch(0.28 0.016 255);
+  --primary: oklch(0.62 0.17 256);
+  --primary-foreground: oklch(0.99 0 0);
+  --verified: oklch(0.68 0.15 156);
+  --verified-soft: oklch(0.24 0.05 156);
+  --danger: oklch(0.68 0.19 16);
+  --danger-soft: oklch(0.25 0.06 16);
+  --warning: oklch(0.75 0.15 70);
+  --warning-soft: oklch(0.26 0.05 70);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-verified: var(--verified);
+  --color-verified-soft: var(--verified-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}

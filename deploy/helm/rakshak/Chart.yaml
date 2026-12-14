@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rakshak
+description: Rakshak AI — BYOC AI PII Reverse-Proxy & India DPDP Rules 2025 Control Plane
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
