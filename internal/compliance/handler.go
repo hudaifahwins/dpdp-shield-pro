@@ -167,6 +167,16 @@ func (h *Handler) ListAuditLogs(w http.ResponseWriter, r *http.Request, p auth.P
 	writeJSON(w, http.StatusOK, map[string]any{"logs": logs})
 }
 
+func sanitizeCSVCell(s string) string {
+	if len(s) > 0 {
+		switch s[0] {
+		case '=', '+', '-', '@', '\t', '\r':
+			return "'" + s
+		}
+	}
+	return s
+}
+
 func (h *Handler) ExportAuditCSV(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 	logs, err := h.Store.ListAuditLogs(r.Context(), p.TenantID, 1000)
 	if err != nil {
@@ -179,7 +189,8 @@ func (h *Handler) ExportAuditCSV(w http.ResponseWriter, r *http.Request, p auth.
 	_ = cw.Write([]string{"request_id", "principal_id", "route", "provider", "model", "action_taken", "proxy_latency_ms", "legal_hold", "retain_until", "created_at"})
 	for _, l := range logs {
 		_ = cw.Write([]string{
-			l.RequestID, l.PrincipalID, l.Route, l.Provider, l.Model, l.ActionTaken,
+			sanitizeCSVCell(l.RequestID), sanitizeCSVCell(l.PrincipalID), sanitizeCSVCell(l.Route),
+			sanitizeCSVCell(l.Provider), sanitizeCSVCell(l.Model), sanitizeCSVCell(l.ActionTaken),
 			fmt.Sprintf("%.2f", l.ProxyLatencyMs), fmt.Sprintf("%v", l.LegalHold),
 			l.RetainUntil.Format(time.RFC3339), l.CreatedAt.Format(time.RFC3339),
 		})
@@ -358,6 +369,7 @@ func (h *Handler) EvidencePack(w http.ResponseWriter, r *http.Request, p auth.Pr
 }
 
 func (h *Handler) RedactDocument(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	r.Body = http.MaxBytesReader(w, r.Body, 15<<20)
 	resp, err := h.NER.ForwardRaw(r.Context(), "/v1/documents/redact", r.Header.Get("Content-Type"), r.Body)
 	if err != nil {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{

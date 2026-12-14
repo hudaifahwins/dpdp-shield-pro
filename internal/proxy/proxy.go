@@ -353,7 +353,7 @@ func (g *Gateway) sanitizeString(ctx context.Context, text string, sessionID str
 
 func (g *Gateway) serveStagingEcho(w http.ResponseWriter, sanitizedPrompt string, stream bool, rehydrate bool, tokenMap map[string]string, allowlist []*regexp.Regexp) {
 	sf := NewStreamFilter(DefaultHoldBackBytes, rehydrate, tokenMap, allowlist)
-	reply := fmt.Sprintf("Rakshak AI Staging Echo: Processed sanitized prompt safely (%s). All Indian PII stayed inside your VPC.", truncate(sanitizedPrompt, 160))
+	reply := fmt.Sprintf("Rakshak AI Staging Echo: Processed sanitized prompt safely (%s). All Indian PII stayed inside your VPC.", truncate(sanitizedPrompt, 320))
 	rehydratedReply := sf.FilterBatch(reply)
 
 	if !stream {

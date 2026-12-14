@@ -64,7 +64,15 @@ try {
 
     for (const route of routes) {
       await page.goto(`${BASE}${route}`, { waitUntil: "networkidle" });
-      await page.waitForTimeout(250);
+      await page.waitForTimeout(300);
+
+      if (vp.width === 1440 && (route === "/" || route === "/proxy" || route === "/audit")) {
+        const name = route === "/" ? "overview" : route.slice(1);
+        await page.screenshot({
+          path: `C:/Users/Admin/.gemini/antigravity/brain/7c74f23f-c5aa-4464-942a-432b95d69e17/shot_${name}.png`,
+          fullPage: false,
+        });
+      }
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
       if (overflow) throw new Error(`Horizontal overflow at ${route} (${vp.width}x${vp.height})`);

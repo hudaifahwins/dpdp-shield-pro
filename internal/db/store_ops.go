@@ -110,22 +110,59 @@ func (s *Store) seedDefaults(ctx context.Context, tenantID string) error {
 
 	logs, err := s.ListAuditLogs(ctx, tenantID, 5)
 	if err == nil && len(logs) == 0 {
-		_ = s.InsertAuditLog(ctx, ProcessingAuditLog{
-			ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_seed_01", PrincipalID: "BOR-409",
-			Route: "/v1/chat/completions", Provider: "openai", Model: "gpt-4o-mini", PolicyVersion: 1,
-			ActionTaken: "tokenize", PIICounts: map[string]int{"IN_PAN": 1, "IN_AADHAAR": 1, "IN_MOBILE": 1},
-			ProxyLatencyMs: 1.42, NERLatencyMs: 0, UpstreamLatencyMs: 312.5,
-			SanitizedPreview: "Evaluate loan eligibility for PAN [IN_PAN:tok_8f31a2] and Aadhaar [IN_AADHAAR:tok_c419b0].",
-			RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-45 * time.Minute),
-		})
-		_ = s.InsertAuditLog(ctx, ProcessingAuditLog{
-			ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_seed_02", PrincipalID: "PAT-001",
-			Route: "/v1/messages", Provider: "anthropic", Model: "claude-3-5-sonnet", PolicyVersion: 1,
-			ActionTaken: "tokenize", PIICounts: map[string]int{"IN_ABHA": 1, "IN_MOBILE": 1},
-			ProxyLatencyMs: 1.85, NERLatencyMs: 18.4, UpstreamLatencyMs: 420.1,
-			SanitizedPreview: "Summarize CBC report for ABHA [IN_ABHA:tok_91e2d4], contact [IN_MOBILE:tok_55a7c1].",
-			LegalHold: true, RetainUntil: now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-20 * time.Minute),
-		})
+		seedLogs := []ProcessingAuditLog{
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_nbfc_01", PrincipalID: "BOR-409",
+				Route: "/v1/chat/completions", Provider: "openai", Model: "gpt-4o-mini", PolicyVersion: 1,
+				ActionTaken: "tokenize", PIICounts: map[string]int{"IN_PAN": 1, "IN_AADHAAR": 1, "IN_MOBILE": 1},
+				ProxyLatencyMs: 1.42, NERLatencyMs: 0, UpstreamLatencyMs: 312.5,
+				SanitizedPreview: "Evaluate loan eligibility for PAN [IN_PAN:tok_8f31a2] and Aadhaar [IN_AADHAAR:tok_c419b0].",
+				RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-55 * time.Minute),
+			},
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_abdm_02", PrincipalID: "PAT-001",
+				Route: "/v1/messages", Provider: "anthropic", Model: "claude-3-5-sonnet", PolicyVersion: 1,
+				ActionTaken: "tokenize", PIICounts: map[string]int{"IN_ABHA": 1, "IN_MOBILE": 1, "PERSON": 1},
+				ProxyLatencyMs: 1.85, NERLatencyMs: 18.4, UpstreamLatencyMs: 420.1,
+				SanitizedPreview: "Summarize CBC report for ABHA [IN_ABHA:tok_91e2d4], contact [IN_MOBILE:tok_55a7c1].",
+				LegalHold: true, RetainUntil: now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-42 * time.Minute),
+			},
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_kyc_03", PrincipalID: "BOR-512",
+				Route: "/v1/chat/completions", Provider: "openai", Model: "gpt-4o", PolicyVersion: 1,
+				ActionTaken: "tokenize", PIICounts: map[string]int{"IN_GSTIN": 1, "IN_IFSC": 1, "IN_UPI": 1},
+				ProxyLatencyMs: 1.18, NERLatencyMs: 0, UpstreamLatencyMs: 285.0,
+				SanitizedPreview: "Verify SME GSTIN [IN_GSTIN:tok_3a91c4] and settlement IFSC [IN_IFSC:tok_7b12e8].",
+				RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-31 * time.Minute),
+			},
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_lab_04", PrincipalID: "PAT-088",
+				Route: "/v1beta/models/gemini", Provider: "gemini", Model: "gemini-2.5-flash", PolicyVersion: 1,
+				ActionTaken: "tokenize", PIICounts: map[string]int{"IN_ABHA": 1, "IN_AADHAAR": 1},
+				ProxyLatencyMs: 1.64, NERLatencyMs: 14.2, UpstreamLatencyMs: 245.8,
+				SanitizedPreview: "Extract HbA1c trend for [IN_ABHA:tok_4d88f1] linked to masked [IN_AADHAAR:tok_9c01a3].",
+				RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-19 * time.Minute),
+			},
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_sec_05", PrincipalID: "ENG-014",
+				Route: "/v1/chat/completions", Provider: "openai", Model: "gpt-4o-mini", PolicyVersion: 1,
+				ActionTaken: "redact", PIICounts: map[string]int{"SECRET": 2, "IN_PAN": 1},
+				ProxyLatencyMs: 0.94, NERLatencyMs: 0, UpstreamLatencyMs: 198.4,
+				SanitizedPreview: "Debug LOS webhook [REDACTED_SECRET] for borrower [REDACTED_IN_PAN].",
+				RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-11 * time.Minute),
+			},
+			{
+				ID: uuid.NewString(), TenantID: tenantID, RequestID: "req_nbfc_06", PrincipalID: "BOR-601",
+				Route: "/v1/messages", Provider: "anthropic", Model: "claude-3-5-sonnet", PolicyVersion: 1,
+				ActionTaken: "tokenize", PIICounts: map[string]int{"IN_AADHAAR": 1, "IN_PAN": 1, "CREDIT_CARD": 1},
+				ProxyLatencyMs: 1.52, NERLatencyMs: 12.1, UpstreamLatencyMs: 390.0,
+				SanitizedPreview: "Underwrite bureau pull for [IN_PAN:tok_2e71b9] and card [CREDIT_CARD:tok_6f09d2].",
+				RetainUntil:      now.Add(365 * 24 * time.Hour), CreatedAt: now.Add(-4 * time.Minute),
+			},
+		}
+		for _, sl := range seedLogs {
+			_ = s.InsertAuditLog(ctx, sl)
+		}
 	}
 
 	procs, err := s.ListProcessors(ctx, tenantID)

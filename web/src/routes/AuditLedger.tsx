@@ -6,7 +6,6 @@ import {
   flexRender,
   createColumnHelper,
 } from "@tanstack/react-table";
-import { CheckCircle2, Download, ShieldAlert, Trash2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { api, type AuditLog, type ConsentLedgerEntry } from "@/lib/api";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from "@/components/ui";
@@ -88,16 +87,13 @@ export function AuditLedger() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleVerify}>
-            {chainStatus?.valid === false ? <ShieldAlert className="h-3.5 w-3.5 text-danger" /> : <CheckCircle2 className="h-3.5 w-3.5 text-verified" />}
             Verify HMAC Chain
           </Button>
           <Button variant="outline" size="sm" onClick={handleSweep}>
-            <Trash2 className="h-3.5 w-3.5" />
             Run Retention Sweep
           </Button>
           <a href="/api/v1/audit-logs/export.csv">
             <Button size="sm">
-              <Download className="h-3.5 w-3.5" />
               Export CSV
             </Button>
           </a>
@@ -111,9 +107,8 @@ export function AuditLedger() {
             <CardTitle>AI Proxy Processing Audit Logs ({logs.length})</CardTitle>
             <CardDescription>Sanitized traces partitioned for 365-day Rule 6 retention.</CardDescription>
           </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input className="pl-8" placeholder="Filter route, request, preview..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <div className="w-full sm:w-64">
+            <Input placeholder="Filter route, request, preview..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
@@ -144,7 +139,7 @@ export function AuditLedger() {
         </CardContent>
       </Card>
 
-      {/* HMAC-Chained Consent Ledger */}
+      {/* HMAC-Chained Consent Ledger (Git-Commit-Style Chain View) */}
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <div>
@@ -155,33 +150,30 @@ export function AuditLedger() {
             {chainStatus?.valid === false ? "CHAIN TAMPERED" : "CHAIN INTACT"}
           </Badge>
         </CardHeader>
-        <CardContent className="overflow-x-auto p-0">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40 text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Seq</th>
-                <th className="px-4 py-2.5 font-medium">Principal</th>
-                <th className="px-4 py-2.5 font-medium">Action</th>
-                <th className="px-4 py-2.5 font-medium">Purpose</th>
-                <th className="px-4 py-2.5 font-medium">Lang</th>
-                <th className="px-4 py-2.5 font-medium">Record Hash</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {ledger.map((e) => (
-                <tr key={e.id} className="hover:bg-muted/30">
-                  <td className="px-4 py-2.5 font-mono text-xs tabular-nums">#{e.seq_no}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs">{e.principal_id}</td>
-                  <td className="px-4 py-2.5">
+        <CardContent className="divide-y divide-border-subtle p-0">
+          {ledger.map((e) => (
+            <div key={e.id} className="flex flex-col gap-2 px-4 py-3 hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-6 w-10 shrink-0 items-center justify-center rounded border border-border bg-surface-recessed font-mono text-[11px] font-semibold text-primary tabular-nums">
+                  #{e.seq_no}
+                </span>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-medium text-foreground">{e.principal_id}</span>
                     <Badge variant={e.action === "GRANT" ? "verified" : "danger"}>{e.action}</Badge>
-                  </td>
-                  <td className="px-4 py-2.5 text-xs">{e.purpose_code}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs uppercase">{e.language_code}</td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-muted-foreground">{e.record_hash.slice(0, 18)}…</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <span className="text-xs text-muted-foreground">{e.purpose_code}</span>
+                    <span className="font-mono text-[11px] uppercase text-muted-foreground">[{e.language_code}]</span>
+                  </div>
+                  <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                    {e.prev_hash.slice(0, 12)} → <span className="text-foreground">{e.record_hash.slice(0, 20)}…</span>
+                  </div>
+                </div>
+              </div>
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                {new Date(e.created_at).toLocaleString()}
+              </span>
+            </div>
+          ))}
         </CardContent>
       </Card>
     </div>

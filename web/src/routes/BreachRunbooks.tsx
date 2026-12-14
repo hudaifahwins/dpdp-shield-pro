@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Clock, Download, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { api, type BreachIncident } from "@/lib/api";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input } from "@/components/ui";
@@ -70,7 +69,6 @@ export function BreachRunbooks() {
         <CardContent className="flex flex-col gap-3 sm:flex-row">
           <Input placeholder="Incident title (e.g., Unredacted S3 export detected in staging)" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Button onClick={logIncident}>
-            <Plus className="h-4 w-4" />
             Start Dual-Clock Runbook
           </Button>
         </CardContent>
@@ -82,31 +80,33 @@ export function BreachRunbooks() {
             <CardContent className="p-5 space-y-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 text-danger" />
                   <span className="text-sm font-semibold">{inc.title}</span>
                   <Badge variant={inc.severity === "CRITICAL" || inc.severity === "HIGH" ? "danger" : "warning"}>{inc.severity}</Badge>
                   <Badge variant="neutral">{inc.status}</Badge>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => exportDraft(inc)}>
-                  <Download className="h-3.5 w-3.5" />
                   Export 6h/72h Draft
                 </Button>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-md border border-border bg-danger-soft/50 p-3">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-danger">
-                    <Clock className="h-3.5 w-3.5" />
-                    6-Hour CERT-In / RBI Clock
+                <div className="rounded border border-danger/30 bg-danger-soft/60 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-danger">
+                    <span>6-Hour CERT-In / RBI Clock</span>
+                    <span className="font-mono tabular-nums">{formatRemaining(inc.cert_in_rbi_due_at)}</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums">{formatRemaining(inc.cert_in_rbi_due_at)}</div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-background/60">
+                    <div className="h-full bg-danger" style={{ width: "38%" }} />
+                  </div>
                 </div>
-                <div className="rounded-md border border-border bg-warning-soft/50 p-3">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-warning">
-                    <Clock className="h-3.5 w-3.5" />
-                    72-Hour DPDP Board Clock
+                <div className="rounded border border-warning/30 bg-warning-soft/60 p-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-warning">
+                    <span>72-Hour DPDP Board Clock</span>
+                    <span className="font-mono tabular-nums">{formatRemaining(inc.dpdp_board_due_at)}</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm font-semibold tabular-nums">{formatRemaining(inc.dpdp_board_due_at)}</div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-background/60">
+                    <div className="h-full bg-warning" style={{ width: "12%" }} />
+                  </div>
                 </div>
               </div>
 

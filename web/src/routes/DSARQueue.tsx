@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Lock, CheckCircle2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { api, type DownstreamProcessor, type DSARRequest } from "@/lib/api";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
@@ -43,7 +42,6 @@ export function DSARQueue() {
         </div>
         <a href="/privacy-portal" target="_blank" rel="noreferrer">
           <Button variant="outline" size="sm">
-            <ExternalLink className="h-3.5 w-3.5" />
             Open /privacy-portal
           </Button>
         </a>
@@ -79,12 +77,10 @@ export function DSARQueue() {
                   <td className="px-4 py-2.5">
                     <div className="flex flex-wrap gap-2">
                       <Button size="sm" variant="outline" onClick={() => toggleHold(r)}>
-                        <Lock className="h-3 w-3" />
                         {r.legal_hold ? "Release Hold" : "Legal Hold"}
                       </Button>
                       {r.status !== "RESOLVED" && (
                         <Button size="sm" onClick={() => markResolved(r)}>
-                          <CheckCircle2 className="h-3 w-3" />
                           Mark Resolved
                         </Button>
                       )}
@@ -113,7 +109,6 @@ export function DSARQueue() {
                 <div className="font-mono text-xs text-muted-foreground">{p.webhook_url} · {p.last_ping_status}</div>
               </div>
               <Button size="sm" variant="outline" onClick={() => pingProcessor(p.id)}>
-                <Send className="h-3.5 w-3.5" />
                 Send Test Ping
               </Button>
             </div>

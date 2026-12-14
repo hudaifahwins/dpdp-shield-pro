@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"io/fs"
 	"log"
 	"net/http"
@@ -41,6 +42,7 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RealIP)
+	r.Use(securityHeadersMiddleware)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -54,13 +56,13 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 			if code != 0 {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(code)
-				_, _ = w.Write([]byte(`{"error":"` + msg + `"}`))
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
 				return
 			}
 			if len(allowed) > 0 && !auth.RequireRoles(p.Role, allowed...) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusForbidden)
-				_, _ = w.Write([]byte(`{"error":"insufficient RBAC role"}`))
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "insufficient RBAC role"})
 				return
 			}
 			fn(w, r, p)
@@ -142,6 +144,17 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	})
 
 	return r
+}
+
+func securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
 }
 
 func main() {

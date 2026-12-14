@@ -1,11 +1,23 @@
 import { useEffect, useState } from "react";
-import { Play, Copy, Save } from "lucide-react";
 import { toast } from "sonner";
 import { api, type ProxyPolicy } from "@/lib/api";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Select } from "@/components/ui";
 
 const DEFAULT_PROMPT =
-  "Evaluate loan eligibility for Ramesh Kumar (PAN: ABCDE1234F, Aadhaar: 2345 6789 1230, Mobile: +91 9876543210, ABHA: 12-3456-7890-1234).";
+  "Evaluate loan eligibility for Ramesh Kumar (PAN: ABCPD1234F, Aadhaar: 2345 6789 1238, Mobile: +91 9876543210, ABHA: 12-3456-7890-1234).";
+
+function renderHighlightedTokens(text: string) {
+  const parts = text.split(/(\[[A-Z0-9_]+:(?:tok_[a-f0-9]+|REDACTED_[A-Z0-9_]+)\]|\[REDACTED_[A-Z0-9_]+\])/g);
+  return parts.map((part, idx) =>
+    part.startsWith("[") && part.endsWith("]") ? (
+      <span key={idx} className="mx-0.5 inline-block rounded border border-primary/40 bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary">
+        {part}
+      </span>
+    ) : (
+      <span key={idx}>{part}</span>
+    )
+  );
+}
 
 export function ProxyPolicies() {
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
@@ -83,7 +95,6 @@ export function ProxyPolicies() {
         }
       }
 
-      // Also fetch non-stream echo metadata for exact tokenized outbound preview
       const metaRes = await fetch("/v1/chat/completions", {
         method: "POST",
         headers: {
@@ -123,46 +134,34 @@ export function ProxyPolicies() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">AI PII Reverse-Proxy &amp; Policy DSL</h1>
-        <p className="text-sm text-muted-foreground">1-line drop-in gateway for OpenAI, Anthropic, and Gemini with SSE chunk-boundary protection.</p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl font-semibold tracking-[-0.025em]">AI PII Reverse-Proxy &amp; Policy DSL</h1>
+          <p className="text-xs text-muted-foreground">1-line drop-in gateway for OpenAI, Anthropic, and Gemini with 96-byte SSE chunk-boundary hold-back.</p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            navigator.clipboard.writeText(dropInSnippet);
+            toast.success("Copied base URL snippet");
+          }}
+        >
+          Copy 1-Line Env Snippet
+        </Button>
       </div>
 
-      {/* 1-Line Drop-In Snippet */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between">
-          <div>
-            <CardTitle>1-Line SDK Drop-In Configuration</CardTitle>
-            <CardDescription>Zero code changes required in application LLM clients.</CardDescription>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              navigator.clipboard.writeText(dropInSnippet);
-              toast.success("Copied base URL snippet");
-            }}
-          >
-            <Copy className="h-3.5 w-3.5" />
-            Copy Env
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <pre className="overflow-x-auto rounded-md border border-border bg-muted/50 p-3 font-mono text-xs text-foreground">{dropInSnippet}</pre>
-        </CardContent>
-      </Card>
-
-      {/* Live Streaming Proxy Workbench */}
+      {/* Live Streaming Proxy Workbench with Token Chip Inspector */}
       <Card>
         <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Live Streaming Proxy Workbench (Zero-Key Staging Echo)</CardTitle>
-            <CardDescription>Auto-executes on load showing Inbound → Tokenized Outbound → Re-Hydrated SSE Stream.</CardDescription>
+            <CardDescription>Inbound raw prompt → AES-256-GCM tokenized outbound → Re-hydrated SSE response.</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select value={mode} onChange={(e) => setMode(e.target.value as "essential" | "strict")}>
-              <option value="essential">Mode: Essential (&lt;2ms Go)</option>
-              <option value="strict">Mode: Strict (+NER Sidecar)</option>
+              <option value="essential">Essential (&lt;2ms Go)</option>
+              <option value="strict">Strict (+NER Sidecar)</option>
             </Select>
             <Select value={action} onChange={(e) => setAction(e.target.value as "tokenize" | "redact")}>
               <option value="tokenize">Action: Tokenize</option>
@@ -172,16 +171,15 @@ export function ProxyPolicies() {
               Rehydrate: {rehydrate ? "ON" : "OFF"}
             </Button>
             <Button size="sm" onClick={runWorkbench} disabled={running}>
-              <Play className="h-3.5 w-3.5" />
               {running ? "Streaming..." : "Run Proxy"}
             </Button>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Inbound Prompt (Contains Raw Indian PII)</label>
+            <label className="mb-1.5 block text-[11px] font-medium text-muted-foreground">Inbound Prompt (Contains Raw Indian PII)</label>
             <textarea
-              className="w-full rounded-md border border-border bg-card p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+              className="w-full rounded border border-border bg-surface-recessed p-3 font-mono text-xs text-foreground focus:outline-none focus:border-primary/60"
               rows={2}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -189,29 +187,31 @@ export function ProxyPolicies() {
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Tokenized Outbound (Sent to LLM)</span>
+            <div className="rounded border border-border bg-surface-recessed p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-muted-foreground">Outbound to External LLM</span>
                 <Badge variant="verified">PII Stripped</Badge>
               </div>
-              <p className="font-mono text-xs leading-relaxed text-foreground">{sanitizedPrompt || "Running..."}</p>
+              <div className="font-mono text-xs leading-relaxed text-foreground">
+                {sanitizedPrompt ? renderHighlightedTokens(sanitizedPrompt) : "Running..."}
+              </div>
             </div>
 
-            <div className="rounded-md border border-border bg-muted/40 p-3">
-              <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Re-Hydrated SSE Streamed Response</span>
+            <div className="rounded border border-border bg-surface-recessed p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[11px] font-medium text-muted-foreground">Re-Hydrated SSE Streamed Output</span>
                 <Badge variant="primary">SSE Verified</Badge>
               </div>
-              <p className="font-mono text-xs leading-relaxed text-foreground">{streamedOutput || "Streaming..."}</p>
+              <div className="font-mono text-xs leading-relaxed text-foreground">
+                {streamedOutput || "Streaming..."}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground tabular-nums">
-            <span>X-Rakshak-Proxy-Ms: <strong className="font-mono text-foreground">{headersMeta.proxyMs} ms</strong></span>
-            <span>·</span>
-            <span>X-Rakshak-Request-ID: <strong className="font-mono text-foreground">{headersMeta.reqId}</strong></span>
-            <span>·</span>
-            <span>Policy Version: <strong className="font-mono text-foreground">v{headersMeta.policyVer}</strong></span>
+          <div className="flex flex-wrap items-center gap-4 border-t border-border-subtle pt-3 font-mono text-[11px] text-muted-foreground tabular-nums">
+            <span>X-Rakshak-Proxy-Ms: <strong className="text-primary">{headersMeta.proxyMs} ms</strong></span>
+            <span>X-Rakshak-Request-ID: <strong className="text-foreground">{headersMeta.reqId}</strong></span>
+            <span>Policy Version: <strong className="text-foreground">v{headersMeta.policyVer}</strong></span>
           </div>
         </CardContent>
       </Card>
@@ -223,14 +223,11 @@ export function ProxyPolicies() {
             <CardTitle>Declarative Route Policy DSL ({policies.length} Active)</CardTitle>
             <CardDescription>Supports tokenize | redact | block | shadow_audit, fail_mode: closed | open, and safe allowlists.</CardDescription>
           </div>
-          <Button size="sm" onClick={savePolicyDSL}>
-            <Save className="h-3.5 w-3.5" />
-            Save Policies
-          </Button>
+          <Button size="sm" onClick={savePolicyDSL}>Save Policies</Button>
         </CardHeader>
         <CardContent>
           <textarea
-            className="w-full rounded-md border border-border bg-muted/30 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+            className="w-full rounded border border-border bg-surface-recessed p-3 font-mono text-xs text-foreground focus:outline-none focus:border-primary/60"
             rows={10}
             value={dslText}
             onChange={(e) => setDslText(e.target.value)}

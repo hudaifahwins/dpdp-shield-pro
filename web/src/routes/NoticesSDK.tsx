@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Copy, Check } from "lucide-react";
 import { toast } from "sonner";
 import { api, type ConsentNotice } from "@/lib/api";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
@@ -115,8 +114,7 @@ export function NoticesSDK() {
                 setTimeout(() => setCopied(false), 1500);
               }}
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-verified" /> : <Copy className="h-3.5 w-3.5" />}
-              Copy Snippet
+              {copied ? "Copied" : "Copy Snippet"}
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">

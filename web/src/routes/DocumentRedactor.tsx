@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Upload, FileText, Download, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Select } from "@/components/ui";
 
@@ -63,9 +62,8 @@ export function DocumentRedactor() {
             <CardDescription>Removes sensitive digits from both the PDF text layer and rasterized image.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/30 p-8 text-center hover:bg-muted/50">
-              <Upload className="h-7 w-7 text-primary" />
-              <span className="mt-2 text-sm font-medium">{file ? file.name : "Drop PDF, PNG, or JPG here, or click to browse"}</span>
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded border border-dashed border-border bg-muted/30 p-7 text-center hover:bg-muted/50 transition-colors duration-150">
+              <span className="text-sm font-medium">{file ? file.name : "Select PDF, PNG, or JPG to redact"}</span>
               <span className="mt-1 text-xs text-muted-foreground">Processed locally by ml-sidecar (/v1/documents/redact)</span>
               <input
                 type="file"
@@ -85,7 +83,6 @@ export function DocumentRedactor() {
                 Raster Flatten PDF
               </label>
               <Button onClick={handleRedact} disabled={loading}>
-                <FileText className="h-4 w-4" />
                 {loading ? "Redacting..." : "Redact Document"}
               </Button>
             </div>
@@ -93,7 +90,6 @@ export function DocumentRedactor() {
             {downloadUrl && (
               <a href={downloadUrl} download={`redacted_${file?.name || "document.pdf"}`}>
                 <Button variant="outline" className="w-full">
-                  <Download className="h-4 w-4" />
                   Download Redacted Output
                 </Button>
               </a>
@@ -108,7 +104,6 @@ export function DocumentRedactor() {
               <CardDescription>Cryptographic SHA-256 &amp; entity breakdown logged to control plane.</CardDescription>
             </div>
             <Badge variant="verified">
-              <ShieldCheck className="h-3 w-3" />
               UIDAI Compliant
             </Badge>
           </CardHeader>
