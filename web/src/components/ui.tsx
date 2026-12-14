@@ -10,26 +10,26 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       data-slot="card"
-      className={cn("panel-surface rounded-md text-card-foreground", className)}
+      className={cn("panel-surface text-card-foreground", className)}
       {...props}
     />
   );
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div data-slot="card-header" className={cn("flex flex-col gap-0.5 border-b border-border px-4 py-3", className)} {...props} />;
+  return <div data-slot="card-header" className={cn("flex flex-col gap-1 border-b-[3px] border-border px-5 py-3.5", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 data-slot="card-title" className={cn("text-[13px] font-semibold tracking-tight text-foreground", className)} {...props} />;
+  return <h3 data-slot="card-title" className={cn("font-display text-[22px] tracking-[0.01em] text-foreground", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p data-slot="card-description" className={cn("text-xs text-muted-foreground", className)} {...props} />;
+  return <p data-slot="card-description" className={cn("text-sm text-muted-foreground", className)} {...props} />;
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div data-slot="card-content" className={cn("p-4", className)} {...props} />;
+  return <div data-slot="card-content" className={cn("p-5", className)} {...props} />;
 }
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -39,20 +39,24 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ className, variant = "primary", size = "md", ...props }: ButtonProps) {
   const variants = {
-    primary: "bg-primary text-primary-foreground hover:brightness-105 border border-transparent font-semibold",
-    outline: "bg-surface-recessed text-foreground border border-border hover:bg-muted",
-    ghost: "bg-transparent text-muted-foreground hover:text-foreground hover:bg-muted border border-transparent",
-    danger: "bg-danger-soft text-danger border border-danger/30 hover:brightness-110",
+    primary:
+      "bg-primary text-primary-foreground border-[3px] border-foreground shadow-[4px_4px_0_var(--border)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_var(--border)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none",
+    outline:
+      "bg-card text-foreground border-[3px] border-foreground shadow-[4px_4px_0_var(--border)] hover:bg-secondary hover:text-secondary-foreground hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_var(--border)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none",
+    ghost:
+      "bg-transparent text-foreground border-[3px] border-transparent underline decoration-[3px] underline-offset-4 hover:bg-secondary hover:text-secondary-foreground",
+    danger:
+      "bg-danger-soft text-danger border-[3px] border-danger shadow-[4px_4px_0_var(--border)]",
   };
   const sizes = {
-    sm: "h-8 px-3 text-xs",
-    md: "h-9 px-3.5 text-sm",
+    sm: "h-10 px-4 text-base",
+    md: "h-12 px-6 text-lg",
   };
   return (
     <button
       data-slot="button"
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded font-medium transition-[background-color,border-color,color,transform,filter] duration-150 ease-[var(--ease-out)] active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none cursor-pointer whitespace-nowrap",
+        "inline-flex items-center justify-center gap-2 rounded-none font-display tracking-[0.04em] uppercase transition-all duration-100 ease-out focus-visible:outline-[3px] focus-visible:outline-primary focus-visible:outline-offset-[3px] disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap",
         variants[variant],
         sizes[size],
         className
@@ -68,16 +72,16 @@ export function Badge({
   ...props
 }: React.HTMLAttributes<HTMLSpanElement> & { variant?: "neutral" | "verified" | "danger" | "warning" | "primary" }) {
   const styles = {
-    neutral: "bg-muted text-muted-foreground border-border",
-    verified: "bg-verified-soft text-verified border-verified/30",
-    danger: "bg-danger-soft text-danger border-danger/30",
-    warning: "bg-warning-soft text-warning border-warning/30",
-    primary: "bg-primary/15 text-primary border-primary/30",
+    neutral: "bg-muted text-foreground border border-border",
+    verified: "bg-verified text-white border border-verified",
+    danger: "bg-danger text-white border border-danger",
+    warning: "bg-secondary text-secondary-foreground border border-foreground",
+    primary: "bg-primary text-primary-foreground border border-foreground",
   };
   return (
     <span
       data-slot="badge"
-      className={cn("inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium border tabular-nums", styles[variant], className)}
+      className={cn("inline-flex items-center gap-1.5 rounded-none px-2.5 h-6 font-mono text-[11px] font-bold tracking-[0.06em] uppercase tabular-nums", styles[variant], className)}
       {...props}
     />
   );
@@ -88,7 +92,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
     <input
       data-slot="input"
       className={cn(
-        "h-9 w-full rounded border border-border bg-surface-recessed px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/20 transition-colors duration-150",
+        "h-12 w-full rounded-none border-[3px] border-border bg-card px-3.5 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:shadow-[4px_4px_0_var(--border)] transition-all duration-100",
         className
       )}
       {...props}
@@ -101,7 +105,7 @@ export function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLS
     <select
       data-slot="select"
       className={cn(
-        "h-9 rounded border border-border bg-surface-recessed px-3 text-xs font-medium text-foreground focus:outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/20 transition-colors duration-150",
+        "h-12 rounded-none border-[3px] border-border bg-card px-3 text-sm font-bold text-foreground focus:outline-none focus:border-primary transition-colors duration-100",
         className
       )}
       {...props}

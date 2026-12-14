@@ -2,52 +2,74 @@
 @import "tw-animate-css";
 
 :root {
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font-display: "Anton", Impact, "Arial Narrow Bold", sans-serif;
+  --font-sans: "Archivo", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Dark Obsidian / Graphite Hardware Palette (Default) */
-  --background: oklch(0.135 0.005 260);
-  --surface-recessed: oklch(0.155 0.006 260);
-  --foreground: oklch(0.945 0.004 260);
-  --card: oklch(0.175 0.007 260);
-  --card-foreground: oklch(0.945 0.004 260);
-  --muted: oklch(0.215 0.008 260);
-  --muted-foreground: oklch(0.64 0.01 260);
-  --border: oklch(0.265 0.008 260);
-  --border-subtle: oklch(0.22 0.007 260);
+  --duration-instant: 60ms;
+  --duration-fast: 100ms;
+  --duration-base: 160ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.1, 0.9, 0.2, 1);
 
-  /* Sovereign Signal Amber Primary Accent (Zero Purple) */
-  --primary: oklch(0.77 0.145 78);
-  --primary-foreground: oklch(0.13 0.01 260);
+  --background: #fffdf6;
+  --surface-recessed: #f0ecdc;
+  --foreground: #0a0a0a;
+  --card: #ffffff;
+  --card-foreground: #0a0a0a;
+  --muted: #f0ecdc;
+  --muted-foreground: #55524a;
+  --primary: #e0002b;
+  --primary-foreground: #ffffff;
+  --secondary: #ffe500;
+  --secondary-foreground: #0a0a0a;
+  --accent: #ffe500;
+  --accent-foreground: #0a0a0a;
+  --border: #0a0a0a;
+  --border-subtle: #d8d2c6;
+  --input: #0a0a0a;
+  --ring: #e0002b;
+  --danger: #b30020;
+  --danger-soft: rgba(224, 0, 43, 0.12);
+  --verified: #0f7a3a;
+  --verified-soft: rgba(15, 122, 58, 0.12);
+  --warning: #ffb800;
+  --warning-soft: rgba(255, 184, 0, 0.18);
 
-  /* Semantic Status Tokens */
-  --verified: oklch(0.75 0.14 162);
-  --verified-soft: oklch(0.23 0.04 162);
-  --danger: oklch(0.69 0.18 22);
-  --danger-soft: oklch(0.24 0.05 22);
-  --warning: oklch(0.80 0.15 80);
-  --warning-soft: oklch(0.25 0.045 80);
+  --shadow-sm: 2px 2px 0 #0a0a0a;
+  --shadow-md: 4px 4px 0 #0a0a0a;
+  --shadow-lg: 8px 8px 0 #0a0a0a;
 }
 
-.light {
-  --background: oklch(0.975 0.004 85);
-  --surface-recessed: oklch(0.955 0.005 85);
-  --foreground: oklch(0.16 0.01 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.16 0.01 260);
-  --muted: oklch(0.94 0.005 85);
-  --muted-foreground: oklch(0.46 0.012 260);
-  --border: oklch(0.875 0.008 85);
-  --border-subtle: oklch(0.92 0.006 85);
+.dark {
+  --background: #0a0a0a;
+  --surface-recessed: #161616;
+  --foreground: #fffdf6;
+  --card: #161616;
+  --card-foreground: #fffdf6;
+  --muted: #232323;
+  --muted-foreground: #b4b1a6;
+  --primary: #ff3b5c;
+  --primary-foreground: #0a0a0a;
+  --secondary: #ffe500;
+  --secondary-foreground: #0a0a0a;
+  --accent: #ffe500;
+  --accent-foreground: #0a0a0a;
+  --border: #fffdf6;
+  --border-subtle: #333333;
+  --input: #fffdf6;
+  --ring: #ffe500;
+  --danger: #ff5a5a;
+  --danger-soft: rgba(255, 90, 90, 0.16);
+  --verified: #4ade80;
+  --verified-soft: rgba(74, 222, 128, 0.16);
+  --warning: #ffb800;
+  --warning-soft: rgba(255, 184, 0, 0.18);
 
-  --primary: oklch(0.54 0.14 68);
-  --primary-foreground: oklch(0.99 0 0);
-
-  --verified: oklch(0.46 0.13 158);
-  --verified-soft: oklch(0.94 0.035 158);
-  --danger: oklch(0.52 0.19 20);
-  --danger-soft: oklch(0.95 0.035 20);
-  --warning: oklch(0.58 0.15 72);
-  --warning-soft: oklch(0.95 0.04 75);
+  --shadow-sm: 2px 2px 0 #ff3b5c;
+  --shadow-md: 4px 4px 0 #ff3b5c;
+  --shadow-lg: 8px 8px 0 #ff3b5c;
 }
 
 @theme inline {
@@ -58,18 +80,23 @@
   --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-border-subtle: var(--border-subtle);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
   --color-verified: var(--verified);
   --color-verified-soft: var(--verified-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
-  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 @layer base {
@@ -77,29 +104,58 @@
     border-color: var(--border);
   }
   html {
-    color-scheme: dark;
-  }
-  html.light {
-    color-scheme: light;
+    scroll-behavior: smooth;
   }
   body {
-    background-color: var(--background);
+    background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
   ::selection {
-    background-color: color-mix(in oklch, var(--primary) 28%, transparent);
-    color: var(--foreground);
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
+.font-display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+}
+
 .panel-surface {
-  background-color: var(--card);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 0 color-mix(in oklch, var(--foreground) 5%, transparent);
+  background: var(--card);
+  color: var(--card-foreground);
+  border: 3px solid var(--border);
+  border-radius: 0;
+  box-shadow: var(--shadow-md);
+}
+
+.hl-yellow {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  padding: 0 6px;
+}
+
+@keyframes spline-ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.animate-spline-ticker {
+  animation: spline-ticker 24s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .animate-spline-ticker { animation: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
