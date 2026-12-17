@@ -91,6 +91,22 @@ func (v *Vault) GetOrCreateToken(ctx context.Context, sessionID, entityType, raw
 	sum := sha256.Sum256([]byte(sessionID + "|" + entityType + "|" + rawValue))
 	token := fmt.Sprintf("[%s:tok_%s]", entityType, hex.EncodeToString(sum[:6]))
 
+	// Multi-pod safe path: atomic per-token Redis HSETNX + EXPIRE (zero read-modify-write races across K8s replicas)
+	if v.rdb != nil {
+		entry, err := v.sealSingleValue(rawValue)
+		if err != nil {
+			return "", err
+		}
+		b, _ := json.Marshal(entry)
+		rkey := "rakshak:vault:h:" + sessionID
+		pipe := v.rdb.Pipeline()
+		pipe.HSetNX(ctx, rkey, token, b)
+		pipe.Expire(ctx, rkey, v.ttl)
+		if _, err := pipe.Exec(ctx); err == nil {
+			return token, nil
+		}
+	}
+
 	sl := v.shardLock(sessionID)
 	sl.Lock()
 	defer sl.Unlock()
@@ -110,10 +126,61 @@ func (v *Vault) GetOrCreateToken(ctx context.Context, sessionID, entityType, raw
 
 // LookupSessionMap returns all token -> rawValue mappings for a session (decrypted in memory).
 func (v *Vault) LookupSessionMap(ctx context.Context, sessionID string) (map[string]string, error) {
+	if v.rdb != nil {
+		rkey := "rakshak:vault:h:" + sessionID
+		rawMap, err := v.rdb.HGetAll(ctx, rkey).Result()
+		if err == nil && len(rawMap) > 0 {
+			out := make(map[string]string, len(rawMap))
+			for tok, rawJSON := range rawMap {
+				var entry EnvelopeEntry
+				if json.Unmarshal([]byte(rawJSON), &entry) != nil {
+					continue
+				}
+				if val, err := v.openSingleValue(entry); err == nil {
+					out[tok] = val
+				}
+			}
+			return out, nil
+		}
+	}
+
 	sl := v.shardLock(sessionID)
 	sl.Lock()
 	defer sl.Unlock()
 	return v.loadSessionMapLocked(ctx, sessionID)
+}
+
+func (v *Vault) sealSingleValue(rawValue string) (EnvelopeEntry, error) {
+	dek := make([]byte, 32)
+	if _, err := io.ReadFull(rand.Reader, dek); err != nil {
+		return EnvelopeEntry{}, err
+	}
+	wrappedDEK, err := encryptAESGCMCombined(v.masterKEK, dek)
+	if err != nil {
+		return EnvelopeEntry{}, err
+	}
+	nonceB64, ctB64, err := encryptAESGCMSplit(dek, []byte(rawValue))
+	if err != nil {
+		return EnvelopeEntry{}, err
+	}
+	return EnvelopeEntry{
+		WrappedDEK: wrappedDEK,
+		Nonce:      nonceB64,
+		Ciphertext: ctB64,
+		ExpiresAt:  time.Now().Add(v.ttl).Unix(),
+	}, nil
+}
+
+func (v *Vault) openSingleValue(entry EnvelopeEntry) (string, error) {
+	dek, err := decryptAESGCM(v.masterKEK, entry.WrappedDEK)
+	if err != nil {
+		return "", err
+	}
+	pt, err := decryptAESGCMWithNonce(dek, entry.Nonce, entry.Ciphertext)
+	if err != nil {
+		return "", err
+	}
+	return string(pt), nil
 }
 
 func (v *Vault) loadSessionMapLocked(ctx context.Context, sessionID string) (map[string]string, error) {

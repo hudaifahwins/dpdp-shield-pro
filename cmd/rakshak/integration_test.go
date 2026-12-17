@@ -307,5 +307,34 @@ func TestProductionModeRequiresAuthAndBlocksPolicyBypass(t *testing.T) {
 	if metricsRec.Code != http.StatusOK || !bytes.Contains(metricsRec.Body.Bytes(), []byte("rakshak_proxy_requests_total")) {
 		t.Fatalf("expected Prometheus metrics on /metrics, got %d", metricsRec.Code)
 	}
+
+	// 8. Public widget CORS preflight & public /api/v1/notices in production mode
+	optReq := httptest.NewRequest(http.MethodOptions, "/api/v1/consent", nil)
+	optReq.Header.Set("Origin", "https://customer-app.in")
+	optRec := httptest.NewRecorder()
+	prodH.ServeHTTP(optRec, optReq)
+	if optRec.Code != http.StatusNoContent || optRec.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("expected 204 + CORS * on public widget preflight, got %d hdr=%q", optRec.Code, optRec.Header().Get("Access-Control-Allow-Origin"))
+	}
+	pubNoticesRec := httptest.NewRecorder()
+	prodH.ServeHTTP(pubNoticesRec, httptest.NewRequest(http.MethodGet, "/api/v1/notices", nil))
+	if pubNoticesRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on public GET /api/v1/notices in production, got %d", pubNoticesRec.Code)
+	}
+
+	// 9. CERT-In 6h breach incident JSON export
+	incReq := httptest.NewRequest(http.MethodPost, "/api/v1/incidents", bytes.NewBufferString(`{"title":"Test Exposure","severity":"HIGH","affected_principals_count":42,"exposed_pii_types":["IN_PAN"]}`))
+	incReq.AddCookie(sessCookie)
+	incRec := httptest.NewRecorder()
+	prodH.ServeHTTP(incRec, incReq)
+	var createdInc struct{ ID string `json:"id"` }
+	_ = json.Unmarshal(incRec.Body.Bytes(), &createdInc)
+	certReq := httptest.NewRequest(http.MethodGet, "/api/v1/incidents/"+createdInc.ID+"/certin-report", nil)
+	certReq.AddCookie(sessCookie)
+	certRec := httptest.NewRecorder()
+	prodH.ServeHTTP(certRec, certReq)
+	if certRec.Code != http.StatusOK || !bytes.Contains(certRec.Body.Bytes(), []byte("CERT-IN-2022-6H-DPDP-2025-72H")) {
+		t.Fatalf("expected 200 CERT-In report JSON, got %d: %s", certRec.Code, certRec.Body.String())
+	}
 	_ = h
 }

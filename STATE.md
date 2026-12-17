@@ -1,10 +1,11 @@
 # STATE.md
-- **Goal:** Startup-grade, sellable (₹25k–₹75k/mo) Rakshak AI VPC AI PII Gateway & DPDP Rules 2025 Compliance Suite.
+- **Goal:** Zero-flaw, Staff-Engineer-audited Rakshak AI (DPDP Shield Pro) VPC AI PII Gateway & DPDP Rules 2025 Compliance Suite.
 - **Done:**
-  - Fixed `deploy/Dockerfile` (`golang:1.25-alpine`), wired `RAKSHAK_SIDECAR_SECRET` in `deploy/docker-compose.yml`.
-  - Added 60-second copy-paste Python/Node OpenAI SDK snippets on `/scanner`.
-  - Added unit tests for `internal/config`, `internal/policy`, `internal/vault` (8 Go packages now passing under `-race`).
-  - Verified: `p99=0.977 ms` (`p50=0.305 ms`), `verify_production_readiness.sh` 6/6 PASS, Playwright 0 errors / 0 overflow across all 9 routes (`/` to `/privacy-portal`) at `1440x900` and `390x844`.
-  - Generated & exported editable Figma LinkedIn poster (`2160x2700` 2x PNG in `docs/rakshak_linkedin_poster_2x.png`).
+  - Fixed PostgreSQL `TIMESTAMPTZ` microsecond hash precision (`UnixMicro()` + `db_test.go`).
+  - Enforced `pol.Entities` filtering in `sanitizeString()` + added Gemini & OpenAI tool-call argument SSE split-chunk hold-back (`proxy_test.go`).
+  - Made multi-pod Redis Vault atomic via per-token `HSETNX` + `EXPIRE`.
+  - Added automated 6-hour background Rule 8 retention cron, CERT-In 6h incident JSON export (`/api/v1/incidents/{id}/certin-report`), CORS middleware, public end-user widget/portal routes, and Magazine Bold `dpdp-consent.js` with real error handling.
+  - Added scanned-PDF 200-DPI OCR fallback + ABHA/GSTIN redaction in `pdf_redactor.py`; replaced dead ONNX stub with honest spaCy/Indian-contextual engine in `ner_engine.py`; unified Magazine Bold styling on `reports/evidence.go` and honest Terraform comments.
+  - Verified: 9 Go packages PASS under `-race`, `p99=1.114 ms` (`p50=0.302 ms`), `verify_production_readiness.sh` 6/6 PASS, CORS + Evidence Pack + `py_compile` PASS.
 - **Active Error:** None.
-- **Next Step:** Commit & push final startup-hardening changes to `origin/main` when ready.
+- **Next Step:** Monitor replies to the 16 sent outbound emails & launch LinkedIn + WhatsApp outreach.

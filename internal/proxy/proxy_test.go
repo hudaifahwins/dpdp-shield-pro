@@ -100,3 +100,39 @@ func TestSSEPayloadHoldBackSplitPII(t *testing.T) {
 		t.Fatalf("expected redacted PAN token in SSE stream output, got: %s", res)
 	}
 }
+
+func TestGeminiAndToolCallSSESplitPII(t *testing.T) {
+	// 1. Gemini split-chunk PAN
+	sfG := NewStreamFilter(DefaultHoldBackBytes, false, nil, nil)
+	gemChunks := []string{
+		`{"candidates":[{"content":{"parts":[{"text":"Borrower PAN is ABCPD"}]}}]}`,
+		`{"candidates":[{"content":{"parts":[{"text":"1234F approved."}]}}]}`,
+	}
+	var outG strings.Builder
+	for _, c := range gemChunks {
+		if o, emit := filterSSEPayload(sfG, c); emit {
+			outG.WriteString(o)
+		}
+	}
+	outG.WriteString(sfG.Flush())
+	if strings.Contains(outG.String(), "ABCPD1234F") || !strings.Contains(outG.String(), "[REDACTED_IN_PAN]") {
+		t.Fatalf("Gemini SSE split PAN failed: %s", outG.String())
+	}
+
+	// 2. OpenAI tool_calls.function.arguments split-chunk PAN
+	sfT := NewStreamFilter(DefaultHoldBackBytes, false, nil, nil)
+	toolChunks := []string{
+		`{"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{\"pan\":\"ABCPD"}}]}}]}`,
+		`{"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"1234F\"}"}}]}}]}`,
+	}
+	var outT strings.Builder
+	for _, c := range toolChunks {
+		if o, emit := filterSSEPayload(sfT, c); emit {
+			outT.WriteString(o)
+		}
+	}
+	outT.WriteString(sfT.Flush())
+	if strings.Contains(outT.String(), "ABCPD1234F") || !strings.Contains(outT.String(), "[REDACTED_IN_PAN]") {
+		t.Fatalf("OpenAI tool-call SSE split PAN failed: %s", outT.String())
+	}
+}

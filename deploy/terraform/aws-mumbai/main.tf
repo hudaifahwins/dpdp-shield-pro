@@ -44,11 +44,12 @@ resource "aws_subnet" "private_b" {
 }
 
 resource "aws_kms_key" "rakshak_cmk" {
-  description             = "Customer-managed KEK for Rakshak AI PII Token Vault & Rule 6 Archives"
+  description             = "Customer-managed KMS key for RDS PostgreSQL 16 storage encryption at rest (ap-south-1)"
   deletion_window_in_days = 30
   enable_key_rotation     = true
 }
 
+# Provisioned for external log-shipper / cron export of Rule 6 CSV audit archives (not written directly by the Go binary).
 resource "aws_s3_bucket" "rule6_worm_archive" {
   bucket              = "${var.cluster_name}-rule6-worm-archive"
   object_lock_enabled = true

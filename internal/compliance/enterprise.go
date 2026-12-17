@@ -178,6 +178,45 @@ func (h *Handler) DeleteProcessor(w http.ResponseWriter, r *http.Request, p auth
 	writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "id": id})
 }
 
+// ExportCertInReport returns a structured CERT-In 6-Hour / DPDP 72-Hour statutory incident filing JSON.
+func (h *Handler) ExportCertInReport(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	id := chi.URLParam(r, "id")
+	incs, err := h.Store.ListBreachIncidents(r.Context(), p.TenantID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	var target *db.BreachIncident
+	for i := range incs {
+		if incs[i].ID == id {
+			target = &incs[i]
+			break
+		}
+	}
+	if target == nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "incident not found"})
+		return
+	}
+	valid, count, _, _ := h.Store.VerifyLedgerChain(r.Context(), p.TenantID)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="certin_incident_%s.json"`, id[:8]))
+	writeJSON(w, http.StatusOK, map[string]any{
+		"schema":                    "CERT-IN-2022-6H-DPDP-2025-72H",
+		"generated_at_utc":          time.Now().UTC().Format(time.RFC3339),
+		"tenant_id":                 p.TenantID,
+		"incident_id":               target.ID,
+		"title":                     target.Title,
+		"severity":                  target.Severity,
+		"status":                    target.Status,
+		"detected_at_utc":           target.DetectedAt.UTC().Format(time.RFC3339),
+		"cert_in_6h_deadline_utc":   target.CertInRBIDueAt.UTC().Format(time.RFC3339),
+		"dpdp_board_72h_deadline":   target.DPDPBoardDueAt.UTC().Format(time.RFC3339),
+		"affected_principals_count": target.AffectedPrincipalsCount,
+		"exposed_pii_types":         target.ExposedPIITypes,
+		"mitigation_notes":          target.MitigationNotes,
+		"consent_ledger_integrity":  map[string]any{"valid": valid, "entries": count},
+	})
+}
+
 type LeakAuditSample struct {
 	Index      int            `json:"index"`
 	LeaksFound int            `json:"leaks_found"`

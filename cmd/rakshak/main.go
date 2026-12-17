@@ -43,6 +43,7 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RealIP)
+	r.Use(corsMiddleware)
 	r.Use(securityHeadersMiddleware)
 
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -144,19 +145,20 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 		api.Post("/scanner/audit", withAuth(requireAdminKey, nil, ch.RunLeakAudit))
 
 		api.Get("/dashboard/stats", withAuth(requireAdminKey, nil, ch.GetStats))
-		api.Get("/notices", withAuth(requireAdminKey, nil, ch.ListNotices))
+		// Public end-user widget & /privacy-portal endpoints (rate-limited per IP, strictly scoped to default tenant)
+		api.Get("/notices", withAuth(false, nil, ch.ListNotices))
 		api.Post("/notices", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.CreateNotice))
-		api.Post("/consent", withAuth(requireAdminKey, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		api.Post("/consent", withAuth(false, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			ch.RecordConsent(w, r, p, "GRANT")
 		}))
-		api.Post("/withdraw", withAuth(requireAdminKey, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		api.Post("/withdraw", withAuth(false, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			ch.RecordConsent(w, r, p, "WITHDRAW")
 		}))
 		api.Get("/ledger", withAuth(requireAdminKey, nil, ch.ListLedger))
 		api.Get("/ledger/verify-chain", withAuth(requireAdminKey, nil, ch.VerifyChain))
 		api.Get("/principal/{id}/summary", withAuth(requireAdminKey, nil, ch.PrincipalSummary))
 
-		api.Post("/portal/requests", withAuth(requireAdminKey, nil, ch.CreateDSAR))
+		api.Post("/portal/requests", withAuth(false, nil, ch.CreateDSAR))
 		api.Get("/requests", withAuth(requireAdminKey, nil, ch.ListDSAR))
 		api.Patch("/requests/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.PatchDSAR))
 
@@ -169,6 +171,7 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 		api.Get("/incidents", withAuth(requireAdminKey, nil, ch.ListIncidents))
 		api.Post("/incidents", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.CreateIncident))
 		api.Patch("/incidents/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.PatchIncident))
+		api.Get("/incidents/{id}/certin-report", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer, auth.RoleAuditor}, ch.ExportCertInReport))
 
 		api.Get("/reports/evidence-pack", withAuth(requireAdminKey, nil, ch.EvidencePack))
 		api.Get("/policies", withAuth(requireAdminKey, nil, ch.ListPolicies))
@@ -208,6 +211,33 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	})
 
 	return r
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	allowedOrigin := strings.TrimSpace(os.Getenv("RAKSHAK_CORS_ORIGINS"))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		origin := r.Header.Get("Origin")
+		isPublicWidget := r.URL.Path == "/dpdp-consent.js" ||
+			r.URL.Path == "/api/v1/notices" ||
+			r.URL.Path == "/api/v1/consent" ||
+			r.URL.Path == "/api/v1/withdraw" ||
+			r.URL.Path == "/api/v1/portal/requests"
+		if origin != "" {
+			if allowedOrigin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+			} else if isPublicWidget {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+			}
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Rakshak-Key, X-Upstream-Authorization")
+		}
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeadersMiddleware(next http.Handler) http.Handler {
@@ -260,9 +290,33 @@ func main() {
 		}
 	}()
 
+	// Start automated Rule 8 retention sweep worker (every 6 hours, cancelled on graceful shutdown)
+	cronCtx, cronCancel := context.WithCancel(context.Background())
+	defer cronCancel()
+	go func() {
+		ticker := time.NewTicker(6 * time.Hour)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-cronCtx.Done():
+				return
+			case <-ticker.C:
+				c, cancel := context.WithTimeout(cronCtx, 30*time.Second)
+				warned, purged, err := store.RunRetentionSweep(c, cfg.DefaultTenantID, cfg.RetentionNoticeDays)
+				cancel()
+				if err != nil {
+					log.Printf("WARN: automated Rule 8 retention sweep error: %v", err)
+				} else if warned > 0 || purged > 0 {
+					log.Printf("INFO: automated Rule 8 sweep completed (warned=%d purged=%d)", warned, purged)
+				}
+			}
+		}
+	}()
+
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
+	cronCancel()
 	shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutCtx)

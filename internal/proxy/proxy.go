@@ -379,6 +379,24 @@ func (g *Gateway) sanitizeString(ctx context.Context, text string, sessionID str
 		return text, nerFailed
 	}
 
+	// Enforce pol.Entities allow-filter when explicitly configured on the route policy
+	if len(pol.Entities) > 0 {
+		allowed := make(map[string]bool, len(pol.Entities))
+		for _, e := range pol.Entities {
+			allowed[strings.ToUpper(strings.TrimSpace(e))] = true
+		}
+		filtered := spans[:0]
+		for _, sp := range spans {
+			if allowed[strings.ToUpper(sp.EntityType)] {
+				filtered = append(filtered, sp)
+			}
+		}
+		spans = filtered
+		if len(spans) == 0 {
+			return text, nerFailed
+		}
+	}
+
 	var b strings.Builder
 	cursor := 0
 	for _, sp := range spans {
@@ -513,7 +531,7 @@ func filterSSEPayload(sf *StreamFilter, payload string) (string, bool) {
 	if json.Unmarshal([]byte(payload), &obj) != nil {
 		return sf.FilterBatch(payload), true
 	}
-	// OpenAI chat.completion.chunk: choices[0].delta.content
+	// 1. OpenAI chat.completion.chunk: choices[0].delta.content & delta.tool_calls[0].function.arguments
 	if choices, ok := obj["choices"].([]any); ok && len(choices) > 0 {
 		if c0, ok := choices[0].(map[string]any); ok {
 			if delta, ok := c0["delta"].(map[string]any); ok {
@@ -526,10 +544,25 @@ func filterSSEPayload(sf *StreamFilter, payload string) (string, bool) {
 					b, _ := json.Marshal(obj)
 					return string(b), true
 				}
+				if tcs, ok := delta["tool_calls"].([]any); ok && len(tcs) > 0 {
+					if tc0, ok := tcs[0].(map[string]any); ok {
+						if fn, ok := tc0["function"].(map[string]any); ok {
+							if args, ok := fn["arguments"].(string); ok && args != "" {
+								emitted := sf.WriteChunk(args)
+								if emitted == "" {
+									return "", false
+								}
+								fn["arguments"] = emitted
+								b, _ := json.Marshal(obj)
+								return string(b), true
+							}
+						}
+					}
+				}
 			}
 		}
 	}
-	// Anthropic content_block_delta: delta.text
+	// 2. Anthropic content_block_delta: delta.text
 	if delta, ok := obj["delta"].(map[string]any); ok {
 		if txt, ok := delta["text"].(string); ok && txt != "" {
 			emitted := sf.WriteChunk(txt)
@@ -541,17 +574,42 @@ func filterSSEPayload(sf *StreamFilter, payload string) (string, bool) {
 			return string(b), true
 		}
 	}
+	// 3. Gemini streamGenerateContent: candidates[0].content.parts[0].text
+	if cands, ok := obj["candidates"].([]any); ok && len(cands) > 0 {
+		if c0, ok := cands[0].(map[string]any); ok {
+			if content, ok := c0["content"].(map[string]any); ok {
+				if parts, ok := content["parts"].([]any); ok && len(parts) > 0 {
+					if p0, ok := parts[0].(map[string]any); ok {
+						if txt, ok := p0["text"].(string); ok && txt != "" {
+							emitted := sf.WriteChunk(txt)
+							if emitted == "" {
+								return "", false
+							}
+							p0["text"] = emitted
+							b, _ := json.Marshal(obj)
+							return string(b), true
+						}
+					}
+				}
+			}
+		}
+	}
 	return sf.FilterBatch(payload), true
 }
 
 func emitSyntheticSSEDelta(w http.ResponseWriter, provider, text string) {
 	var chunk map[string]any
-	if provider == "anthropic" {
+	switch provider {
+	case "anthropic":
 		chunk = map[string]any{
 			"type":  "content_block_delta",
 			"delta": map[string]any{"type": "text_delta", "text": text},
 		}
-	} else {
+	case "gemini":
+		chunk = map[string]any{
+			"candidates": []map[string]any{{"content": map[string]any{"parts": []map[string]string{{"text": text}}}}},
+		}
+	default:
 		chunk = map[string]any{
 			"object":  "chat.completion.chunk",
 			"choices": []map[string]any{{"index": 0, "delta": map[string]string{"content": text}}},

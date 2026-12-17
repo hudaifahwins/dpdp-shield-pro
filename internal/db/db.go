@@ -153,9 +153,10 @@ func (s *Store) initSQLiteSchema(ctx context.Context) error {
 }
 
 func (s *Store) ComputeRecordHash(tenantID string, seqNo int64, principalID, action, purposeCode string, noticeVersion int, lang, prevHash string, createdAt time.Time) string {
+	// Use UnixMicro (not UnixNano) because PostgreSQL TIMESTAMPTZ stores microsecond precision.
 	mac := hmac.New(sha256.New, s.hmacSecret)
 	payload := fmt.Sprintf("%s|%d|%s|%s|%s|%d|%s|%s|%d",
-		tenantID, seqNo, principalID, action, purposeCode, noticeVersion, lang, prevHash, createdAt.UTC().UnixNano())
+		tenantID, seqNo, principalID, action, purposeCode, noticeVersion, lang, prevHash, createdAt.UTC().Truncate(time.Microsecond).UnixMicro())
 	mac.Write([]byte(payload))
 	return hex.EncodeToString(mac.Sum(nil))
 }
@@ -168,7 +169,9 @@ func (s *Store) AppendConsent(ctx context.Context, entry ConsentLedgerEntry) (Co
 		entry.ID = uuid.NewString()
 	}
 	if entry.CreatedAt.IsZero() {
-		entry.CreatedAt = time.Now().UTC()
+		entry.CreatedAt = time.Now().UTC().Truncate(time.Microsecond)
+	} else {
+		entry.CreatedAt = entry.CreatedAt.UTC().Truncate(time.Microsecond)
 	}
 	if entry.LanguageCode == "" {
 		entry.LanguageCode = "en"

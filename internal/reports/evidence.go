@@ -41,18 +41,19 @@ func RenderEvidencePackHTML(
 <meta charset="utf-8" />
 <title>Rakshak AI — Bank InfoSec &amp; DPDP Rules 2025 Evidence Pack</title>
 <style>
-  body { font-family: Inter, system-ui, sans-serif; color: #0f172a; margin: 32px auto; max-width: 900px; line-height: 1.5; }
-  h1, h2 { color: #0f172a; margin-bottom: 6px; }
-  .meta { color: #475569; font-size: 13px; margin-bottom: 24px; }
+  body { font-family: Archivo, Inter, system-ui, sans-serif; color: #0a0a0a; background: #fffdf6; margin: 32px auto; max-width: 900px; line-height: 1.5; padding: 0 20px; }
+  h1, h2 { color: #0a0a0a; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 6px; }
+  h1 { border-bottom: 4px solid #0a0a0a; padding-bottom: 10px; }
+  .meta { color: #55524a; font-family: "Space Mono", ui-monospace, monospace; font-size: 12px; margin-bottom: 24px; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
-  .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; background: #f8fafc; }
-  .label { font-size: 11px; text-transform: uppercase; color: #64748b; }
-  .val { font-size: 20px; font-weight: 700; margin-top: 4px; }
-  table { width: 100%%; border-collapse: collapse; margin: 12px 0 24px; font-size: 13px; }
-  th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
-  th { background: #f1f5f9; }
-  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dcfce7; color: #166534; }
-  @media print { body { margin: 12px; } }
+  .card { border: 3px solid #0a0a0a; border-radius: 0; padding: 12px; background: #ffffff; box-shadow: 4px 4px 0 #0a0a0a; }
+  .label { font-family: "Space Mono", ui-monospace, monospace; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #55524a; }
+  .val { font-size: 20px; font-weight: 800; margin-top: 6px; }
+  table { width: 100%%; border-collapse: collapse; margin: 12px 0 24px; font-size: 13px; border: 3px solid #0a0a0a; }
+  th, td { border: 2px solid #0a0a0a; padding: 8px 10px; text-align: left; }
+  th { background: #f0ecdc; font-family: "Space Mono", ui-monospace, monospace; text-transform: uppercase; font-size: 11px; }
+  .badge { display: inline-block; padding: 2px 8px; border: 2px solid #0a0a0a; font-family: "Space Mono", ui-monospace, monospace; font-size: 11px; font-weight: 700; background: #ffe500; color: #0a0a0a; }
+  @media print { body { margin: 12px; background: #ffffff; } }
 </style>
 </head>
 <body>

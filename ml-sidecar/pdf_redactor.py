@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw
 
 RE_AADHAAR = re.compile(r"\b([2-9]\d{3})([\s-]?)(\d{4})([\s-]?)(\d{4})\b")
 RE_PAN = re.compile(r"\b[A-Z]{3}[PCHABGJLFT][A-Z][0-9]{4}[A-Z]\b")
+RE_ABHA = re.compile(r"\b\d{2}-\d{4}-\d{4}-\d{4}\b")
+RE_GSTIN = re.compile(r"\b[0-3][0-9][A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 RE_MOBILE = re.compile(r"(?:\+91[\s-]?|0)?([6-9]\d{9})\b")
 RE_EMAIL = re.compile(r"\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b")
 RE_HEADER = re.compile(r"(?i)(?:Patient\s+Name|UHID|Lab\s+No)\s*:\s*[^\n]+")
@@ -53,8 +55,20 @@ def redact_pdf_bytes(
     doc = fitz.open(stream=data, filetype="pdf")
     counts: Dict[str, int] = {}
 
+    scanned_pages_ocr = 0
     for page in doc:
         page_text = page.get_text("text")
+
+        # Scanned image-only PDF fallback: render page at 200 DPI and run Tesseract OCR redaction
+        if not page_text.strip():
+            scanned_pages_ocr += 1
+            pix = page.get_pixmap(dpi=200)
+            redacted_png, img_receipt = redact_image_bytes(pix.tobytes("png"), aadhaar_mode=aadhaar_mode)
+            for k, v in (img_receipt.get("entities_redacted") or {}).items():
+                counts[k] = counts.get(k, 0) + v
+            page.clean_contents()
+            page.insert_image(page.rect, stream=redacted_png)
+            continue
 
         # 1. Aadhaar: true content-stream redaction (removes underlying text layer bytes)
         for m in RE_AADHAAR.finditer(page_text):
@@ -66,16 +80,19 @@ def redact_pdf_bytes(
                 rects = page.search_for(full)
                 for r in rects:
                     if aadhaar_mode == "uidai_mask_first_8":
-                        # Black out first ~68% (first 8 digits) while keeping last 4 visible
-                        mask_rect = fitz.Rect(r.x0, r.y0, r.x0 + r.width * 0.68, r.y1)
-                        page.add_redact_annot(mask_rect, text="XXXXXXXX", fill=(0, 0, 0), text_color=(1, 1, 1))
-                        # Also ensure underlying full 12-digit string cannot be extracted if search_for matched whole span
                         page.add_redact_annot(r, text=f"XXXXXXXX{last4}", fill=(0, 0, 0), text_color=(1, 1, 1))
                     else:
                         page.add_redact_annot(r, fill=(0, 0, 0))
 
-        # 2. PAN, Mobile, Email, Patient Headers
-        for label, pat in [("IN_PAN", RE_PAN), ("IN_MOBILE", RE_MOBILE), ("EMAIL", RE_EMAIL), ("PATIENT_HEADER", RE_HEADER)]:
+        # 2. PAN, ABHA, GSTIN, Mobile, Email, Patient Headers
+        for label, pat in [
+            ("IN_PAN", RE_PAN),
+            ("IN_ABHA", RE_ABHA),
+            ("IN_GSTIN", RE_GSTIN),
+            ("IN_MOBILE", RE_MOBILE),
+            ("EMAIL", RE_EMAIL),
+            ("PATIENT_HEADER", RE_HEADER),
+        ]:
             for m in pat.finditer(page_text):
                 val = m.group(0)
                 counts[label] = counts.get(label, 0) + 1
@@ -102,6 +119,7 @@ def redact_pdf_bytes(
     receipt = {
         "aadhaar_mode": aadhaar_mode,
         "flattened": flatten,
+        "scanned_pages_ocr": scanned_pages_ocr,
         "entities_redacted": counts,
         "sha256": hashlib.sha256(out_bytes).hexdigest(),
         "timestamp_utc": int(time.time()),
