@@ -308,7 +308,7 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, p auth.Pri
 			}
 		}
 	} else {
-		rawResp, _ := io.ReadAll(upResp.Body)
+		rawResp, _ := io.ReadAll(io.LimitReader(upResp.Body, 16<<20))
 		filteredResp := sf.FilterBatch(string(rawResp))
 		_, _ = w.Write([]byte(filteredResp))
 	}
