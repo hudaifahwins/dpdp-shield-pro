@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { api, type AuditLog, type DashboardStats } from "@/lib/api";
 import { playMicroClick } from "@/lib/sound";
 import { Badge, Button } from "@/components/ui";
-import { CyberCanvas } from "@/components/CyberCanvas";
+import { ThreeShieldCore } from "@/components/ThreeShieldCore";
 
 const TEAMS = [
   "FINHEALTH DIAGNOSTICS",
@@ -189,9 +189,9 @@ export function Overview() {
 
   return (
     <div>
-      {/* 1. Tactical Cyber Command Hero with Live 60fps Packet Mesh */}
+      {/* 1. Tactical Cyber Command Hero with Real 3D WebGL GLSL Shield Core */}
       <section className="relative overflow-hidden border-b border-border/60">
-        <CyberCanvas burstTrigger={burstCount} />
+        <ThreeShieldCore burstTrigger={burstCount} />
         <div className="relative z-10 mx-auto max-w-[1280px] px-5 pt-10 pb-14 lg:pt-14 lg:pb-16">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
           {/* Left 5 cols: Sharp Positioning & Live Enforcement Clock */}
