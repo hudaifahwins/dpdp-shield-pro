@@ -17,7 +17,9 @@ import { NoticesSDK } from "@/routes/NoticesSDK";
 import { DSARQueue } from "@/routes/DSARQueue";
 import { BreachRunbooks } from "@/routes/BreachRunbooks";
 import { AccessScanner } from "@/routes/AccessScanner";
+import { CommandPalette } from "@/components/CommandPalette";
 import { api } from "@/lib/api";
+import { isSoundMuted, playMicroClick, toggleSoundMute } from "@/lib/sound";
 
 const NAV = [
   { to: "/", label: "Overview" },
@@ -33,6 +35,8 @@ const NAV = [
 function ShellLayout() {
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [muted, setMuted] = useState(isSoundMuted());
   const [authRequired, setAuthRequired] = useState(false);
   const [loginKey, setLoginKey] = useState("");
   const [loginErr, setLoginErr] = useState("");
@@ -61,7 +65,15 @@ function ShellLayout() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileOpen(false);
+      if (e.key === "Escape") {
+        setMobileOpen(false);
+        setCmdOpen(false);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        playMicroClick(720);
+        setCmdOpen((v) => !v);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -101,10 +113,30 @@ function ShellLayout() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setDark((v) => !v)}
+              onClick={() => {
+                playMicroClick(720);
+                setCmdOpen(true);
+              }}
+              className="hidden sm:inline-flex h-10 items-center border-[3px] border-border bg-secondary px-3 font-mono text-xs font-bold uppercase text-secondary-foreground hover:bg-primary hover:text-primary-foreground cursor-pointer"
+            >
+              ⌘K
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted(toggleSoundMute())}
+              className="hidden md:inline-flex h-10 items-center border-[3px] border-border bg-card px-2.5 font-mono text-[11px] font-bold uppercase text-foreground hover:bg-muted cursor-pointer"
+            >
+              {muted ? "SFX:OFF" : "SFX:ON"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playMicroClick(600);
+                setDark((v) => !v);
+              }}
               className="h-10 border-[3px] border-border bg-card px-3 font-mono text-xs font-bold uppercase text-foreground hover:bg-secondary hover:text-secondary-foreground cursor-pointer"
             >
               {dark ? "LIGHT" : "NIGHT"}
@@ -177,7 +209,9 @@ function ShellLayout() {
             </div>
           </div>
         ) : (
-          <Outlet />
+          <div key={pathname} className="route-enter">
+            <Outlet />
+          </div>
         )}
       </main>
 
@@ -198,6 +232,11 @@ function ShellLayout() {
         </div>
       </footer>
 
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        onToggleDark={() => setDark((v) => !v)}
+      />
       <Toaster theme={dark ? "dark" : "light"} position="bottom-right" richColors />
     </div>
   );

@@ -142,7 +142,7 @@ export function Overview() {
       {/* 12px Hot Red Section Divider + Marquee Ticker */}
       <div className="h-3 w-full bg-primary border-y-[3px] border-border" />
       <section className="overflow-hidden border-b-[3px] border-border bg-secondary text-secondary-foreground py-3">
-        <div className="flex w-max animate-spline-ticker gap-10 px-6 font-display text-xl tracking-[0.04em]">
+        <div className="flex w-max animate-spline-ticker hover:[animation-play-state:paused] gap-10 px-6 font-display text-xl tracking-[0.04em]">
           {[...TEAMS, ...TEAMS].map((name, i) => (
             <span key={`${name}-${i}`} className="whitespace-nowrap">
               ★ {name}
