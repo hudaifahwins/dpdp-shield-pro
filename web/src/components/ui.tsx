@@ -9,7 +9,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-[10px] border border-border bg-card p-5 shadow-[var(--shadow-md)] ${className}`}
+      className={`border border-border bg-card p-6 shadow-[var(--shadow-sm)] ${className}`}
     >
       {children}
     </div>
@@ -33,7 +33,7 @@ export function CardTitle({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <h3 className={`font-display text-lg font-bold tracking-[-0.02em] text-foreground ${className}`}>{children}</h3>;
+  return <h3 className={`font-display text-2xl text-foreground ${className}`}>{children}</h3>;
 }
 
 export function CardDescription({
@@ -68,11 +68,11 @@ export function Badge({
     verified: "bg-verified-soft text-verified border-verified/30",
     danger: "bg-danger-soft text-danger border-danger/30",
     warning: "bg-warning-soft text-warning border-warning/30",
-    primary: "bg-verified-soft text-primary border-primary/35",
+    primary: "bg-primary text-primary-foreground border-primary",
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums ${styles[variant]}`}
+      className={`inline-flex items-center gap-1 border px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-[0.08em] tabular-nums ${styles[variant]}`}
     >
       {children}
     </span>
@@ -90,9 +90,9 @@ export function Button({
 }) {
   const v: Record<string, string> = {
     primary:
-      "bg-primary text-primary-foreground border border-primary/80 hover:brightness-110 shadow-[0_0_20px_rgba(0,255,148,0.18)]",
+      "bg-primary text-primary-foreground border border-primary hover:opacity-88",
     outline:
-      "bg-muted/70 text-foreground border border-border hover:border-primary/50 hover:text-primary",
+      "bg-background text-foreground border border-foreground hover:bg-foreground hover:text-background",
     ghost:
       "bg-transparent text-muted-foreground border border-transparent hover:bg-muted hover:text-foreground",
     danger:
@@ -100,12 +100,12 @@ export function Button({
   };
   const s =
     size === "sm"
-      ? "h-8 px-3 text-[11px] tracking-[0.05em]"
-      : "h-10 px-4 text-xs tracking-[0.06em]";
+      ? "h-8 px-3.5 text-[11px] tracking-[0.1em]"
+      : "h-12 px-6 text-xs tracking-[0.12em]";
   return (
     <button
       {...props}
-      className={`inline-flex items-center justify-center gap-2 rounded-[7px] font-mono font-semibold uppercase transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${v[variant]} ${s} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-mono font-medium uppercase transition-all duration-150 active:scale-[0.99] disabled:opacity-45 disabled:pointer-events-none cursor-pointer ${v[variant]} ${s} ${className}`}
     />
   );
 }
@@ -117,7 +117,7 @@ export function Input({
   return (
     <input
       {...props}
-      className={`h-10 w-full rounded-[7px] border border-border bg-surface-recessed px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 ${className}`}
+      className={`h-10 w-full border border-border bg-card px-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:border-foreground ${className}`}
     />
   );
 }
@@ -129,7 +129,7 @@ export function Select({
   return (
     <select
       {...props}
-      className={`h-10 w-full rounded-[7px] border border-border bg-surface-recessed px-3 font-mono text-xs text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 ${className}`}
+      className={`h-10 w-full border border-border bg-card px-3 font-mono text-xs text-foreground focus:outline-none focus:border-foreground ${className}`}
     />
   );
 }
