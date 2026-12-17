@@ -13,6 +13,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   precision highp float;
   uniform float uTime;
+  uniform float uScroll;
   uniform vec2 uResolution;
   uniform vec2 uMouse;
   varying vec2 vUv;
@@ -25,8 +26,8 @@ const FRAG = /* glsl */ `
 
   void main() {
     vec2 uv = vUv;
-    // Origin centered horizontally near the bottom-center (slightly below viewport)
-    vec2 origin = vec2(0.5 + (uMouse.x - 0.5) * 0.04, -0.32);
+    // Origin centered horizontally near the bottom-center (shifts subtly with scroll & mouse)
+    vec2 origin = vec2(0.5 + (uMouse.x - 0.5) * 0.04, -0.32 - uScroll * 0.14);
     vec2 d = uv - origin;
     float aspect = uResolution.x / max(uResolution.y, 1.0);
     vec2 da = vec2(d.x * aspect, d.y);
@@ -34,8 +35,8 @@ const FRAG = /* glsl */ `
     float angle = atan(da.x, da.y);
     float dist = length(da);
 
-    // 22 architectural pleated facets radiating from bottom-center
-    float rays = angle * 14.0 + sin(uTime * 0.25) * 0.35;
+    // Architectural pleated facets radiating from bottom-center, fanning gently on scroll
+    float rays = angle * (14.0 - uScroll * 2.4) + sin(uTime * 0.25) * 0.35 + uScroll * 0.45;
     float facet = fract(rays);
     // Sharp pleated edge on one side, smooth falloff across the facet
     float pleat = smoothstep(0.0, 0.08, facet) * (1.0 - facet * 0.52);
@@ -94,6 +95,7 @@ export function ComposioRays() {
 
     const uniforms = {
       uTime: { value: 0 },
+      uScroll: { value: 0 },
       uResolution: { value: new THREE.Vector2(el.clientWidth || 1440, el.clientHeight || 720) },
       uMouse: { value: new THREE.Vector2(0.5, 0.5) },
     };
@@ -122,11 +124,20 @@ export function ComposioRays() {
     };
     window.addEventListener("resize", onResize);
 
+    let targetScroll = 0;
+    const onScroll = () => {
+      const h = Math.max(el.clientHeight || 640, 1);
+      targetScroll = Math.min(1.5, Math.max(0, window.scrollY / h));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+
     const clock = new THREE.Clock();
     let rafId = 0;
 
     const tick = () => {
       uniforms.uTime.value = clock.getElapsedTime();
+      uniforms.uScroll.value += (targetScroll - uniforms.uScroll.value) * 0.1;
       renderer.render(scene, camera);
       if (!reduced) {
         rafId = window.requestAnimationFrame(tick);
@@ -137,6 +148,7 @@ export function ComposioRays() {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       geo.dispose();
       mat.dispose();

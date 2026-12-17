@@ -18,6 +18,7 @@ import { DSARQueue } from "@/routes/DSARQueue";
 import { BreachRunbooks } from "@/routes/BreachRunbooks";
 import { AccessScanner } from "@/routes/AccessScanner";
 import { CommandPalette } from "@/components/CommandPalette";
+import { ScrollProgressRail } from "@/components/ScrollMotion";
 import { api } from "@/lib/api";
 import { playMicroClick } from "@/lib/sound";
 
@@ -95,6 +96,7 @@ function ShellLayout() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <ScrollProgressRail />
       {/* Top Solid Black Announcement Bar (Composio Signature) */}
       <div className="bg-[#0A0A0A] text-[#FAF9F6]">
         <div className="mx-auto flex h-9 max-w-[1280px] items-center justify-center gap-3 px-4 text-xs">

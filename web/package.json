@@ -16,6 +16,7 @@
     "@tanstack/react-table": "^8.20.6",
     "@types/three": "^0.187.0",
     "clsx": "^2.1.1",
+    "framer-motion": "^15.0.3",
     "lucide-react": "^0.469.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

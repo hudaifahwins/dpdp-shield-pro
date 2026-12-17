@@ -1,10 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { toast } from "sonner";
 import { api, type AuditLog, type DashboardStats } from "@/lib/api";
 import { playMicroClick } from "@/lib/sound";
 import { Badge, Button } from "@/components/ui";
 import { ComposioRays } from "@/components/ComposioRays";
+import {
+  AccordionBody,
+  EditorialReveal,
+  RuleDraw,
+  ScrollScalePanel,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/ScrollMotion";
 
 const HERO_PRESETS = [
   {
@@ -154,36 +163,65 @@ export function Overview() {
   const activeLog = logs.find((l) => l.id === selectedLogId) ?? logs[0];
   const maxLatency = Math.max(2, ...logs.map((l) => l.proxy_latency_ms || 0.5));
 
+  const heroRef = useRef<HTMLElement | null>(null);
+  const reducedMotion = useReducedMotion();
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const heroContentY = useTransform(heroScroll, [0, 1], [0, -52]);
+  const heroContentOpacity = useTransform(heroScroll, [0, 0.85], [1, 0.12]);
+  const hatchY = useTransform(heroScroll, [0, 1], [0, -24]);
+
   return (
     <div>
       {/* 1. COMPOSIO-STYLE ARCHITECTURAL RADIAL LIGHT-BEAM HERO */}
-      <section className="relative min-h-[640px] flex items-center justify-center overflow-hidden border-b border-border">
+      <section ref={heroRef} className="relative min-h-[640px] flex items-center justify-center overflow-hidden border-b border-border">
         <ComposioRays />
 
-        <div className="relative z-10 mx-auto w-full max-w-[880px] px-6 py-24 lg:py-28">
+        <motion.div
+          style={reducedMotion ? undefined : { y: heroContentY, opacity: heroContentOpacity }}
+          className="relative z-10 mx-auto w-full max-w-[880px] px-6 py-24 lg:py-28"
+        >
           <div className="relative">
             {/* Signature subtle diagonal hatch behind top-left of serif display headline */}
-            <div
+            <motion.div
               aria-hidden="true"
+              style={reducedMotion ? undefined : { y: hatchY }}
               className="editorial-hatch pointer-events-none absolute -top-4 -left-4 h-24 w-[280px] sm:w-[360px]"
             />
 
-            <h1 className="relative font-display text-[56px] leading-[1.03] text-[#18181B] sm:text-[78px] lg:text-[88px]">
+            <motion.h1
+              initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              className="relative font-display text-[56px] leading-[1.03] text-[#18181B] sm:text-[78px] lg:text-[88px]"
+            >
               Shields that <em className="italic">evolve</em> for
-            </h1>
+            </motion.h1>
 
-            <div className="mt-1 flex flex-col gap-6 md:flex-row md:items-center md:gap-10">
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.65, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-1 flex flex-col gap-6 md:flex-row md:items-center md:gap-10"
+            >
               <div className="font-display text-[56px] leading-[1.03] text-[#18181B] sm:text-[78px] lg:text-[88px] shrink-0">
                 your AI Agents
               </div>
               <p className="max-w-[36ch] text-[15.5px] leading-[1.55] text-[#27272A]">
                 More than just regex, a <strong className="font-semibold text-[#0A0A0A]">1.1 ms Go VPC proxy</strong> that strips Aadhaar, PAN, ABHA &amp; 35+ secrets before OpenAI, Claude, or Gemini.
               </p>
-            </div>
+            </motion.div>
           </div>
 
           {/* Signature Dual Sharp-Cornered Monospace CTAs */}
-          <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <motion.div
+            initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.65, delay: 0.16, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6"
+          >
             <Link to="/scanner" className="w-full sm:w-auto">
               <button
                 type="button"
@@ -201,29 +239,32 @@ export function Overview() {
               <span>→</span>
               <span>LIVE INTERCEPTOR</span>
             </a>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       </section>
 
       {/* 2. LIVE INTERACTIVE VPC INTERCEPTOR WORKBENCH (PORCELAIN EDITORIAL) */}
       <section id="live-interceptor" className="mx-auto max-w-[1160px] px-6 py-20">
-        <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-border pb-6">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-              01 // LIVE VPC DATA PLANE
+        <EditorialReveal className="mb-10">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-6">
+            <div>
+              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                01 // LIVE VPC DATA PLANE
+              </div>
+              <h2 className="mt-2 font-display text-4xl text-foreground sm:text-5xl">
+                Test the <em className="italic">1.1 ms</em> Proxy Live
+              </h2>
             </div>
-            <h2 className="mt-2 font-display text-4xl text-foreground sm:text-5xl">
-              Test the <em className="italic">1.1 ms</em> Proxy Live
-            </h2>
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-muted-foreground tabular-nums">
+              <span>AVG: <strong className="text-foreground">{stats ? `${stats.avg_proxy_latency_ms.toFixed(2)} ms` : "1.11 ms"}</strong></span>
+              <span>MASKED: <strong className="text-foreground">{stats?.total_pii_entities_masked ?? 45}</strong></span>
+              <span>HMAC: <strong className="text-verified">{stats?.ledger_chain_valid === false ? "ALERT" : "VERIFIED"}</strong></span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-muted-foreground tabular-nums">
-            <span>AVG: <strong className="text-foreground">{stats ? `${stats.avg_proxy_latency_ms.toFixed(2)} ms` : "1.11 ms"}</strong></span>
-            <span>MASKED: <strong className="text-foreground">{stats?.total_pii_entities_masked ?? 45}</strong></span>
-            <span>HMAC: <strong className="text-verified">{stats?.ledger_chain_valid === false ? "ALERT" : "VERIFIED"}</strong></span>
-          </div>
-        </div>
+          <RuleDraw />
+        </EditorialReveal>
 
-        <div className="panel-surface p-0">
+        <ScrollScalePanel className="panel-surface p-0">
           {/* Control Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/60 px-5 py-3">
             <div className="flex flex-wrap gap-2">
@@ -346,62 +387,66 @@ export function Overview() {
               </div>
             </div>
           </div>
-        </div>
+        </ScrollScalePanel>
       </section>
 
       {/* 3. LIVE TRACES & LATENCY SPARKLINE */}
       <section className="border-t border-border bg-card py-20">
         <div className="mx-auto max-w-[1160px] px-6">
-          <div className="mb-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                02 // AUDIT TELEMETRY
+          <EditorialReveal className="mb-10">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between pb-6">
+              <div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  02 // AUDIT TELEMETRY
+                </div>
+                <h2 className="mt-2 font-display text-4xl text-foreground sm:text-5xl">
+                  Immutable <em className="italic">Rule 6</em> Audit Stream
+                </h2>
               </div>
-              <h2 className="mt-2 font-display text-4xl text-foreground sm:text-5xl">
-                Immutable <em className="italic">Rule 6</em> Audit Stream
-              </h2>
+              <Link to="/audit">
+                <Button variant="outline" size="sm">OPEN FULL LEDGER →</Button>
+              </Link>
             </div>
-            <Link to="/audit">
-              <Button variant="outline" size="sm">OPEN FULL LEDGER →</Button>
-            </Link>
-          </div>
+            <RuleDraw />
+          </EditorialReveal>
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="border border-border bg-background lg:col-span-5">
+            <EditorialReveal delay={0.05} className="border border-border bg-background lg:col-span-5">
               <div className="border-b border-border px-4 py-3 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
                 RECENT INTERCEPTIONS
               </div>
-              <div className="divide-y divide-border-subtle">
+              <StaggerGroup className="divide-y divide-border-subtle">
                 {logs.map((log) => {
                   const selected = activeLog?.id === log.id;
                   return (
-                    <button
-                      key={log.id}
-                      type="button"
-                      onClick={() => {
-                        playMicroClick(620);
-                        setSelectedLogId(log.id);
-                      }}
-                      className={`flex w-full items-center justify-between px-4 py-3.5 text-left cursor-pointer transition-colors ${
-                        selected ? "bg-foreground text-background" : "bg-background text-foreground hover:bg-muted"
-                      }`}
-                    >
-                      <div className="min-w-0 pr-3">
-                        <div className="font-mono text-xs font-medium truncate">{log.route}</div>
-                        <div className="mt-0.5 font-mono text-[10.5px] opacity-70">
-                          {log.provider.toUpperCase()} · {log.model}
+                    <StaggerItem key={log.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playMicroClick(620);
+                          setSelectedLogId(log.id);
+                        }}
+                        className={`flex w-full items-center justify-between px-4 py-3.5 text-left cursor-pointer transition-colors ${
+                          selected ? "bg-foreground text-background" : "bg-background text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        <div className="min-w-0 pr-3">
+                          <div className="font-mono text-xs font-medium truncate">{log.route}</div>
+                          <div className="mt-0.5 font-mono text-[10.5px] opacity-70">
+                            {log.provider.toUpperCase()} · {log.model}
+                          </div>
                         </div>
-                      </div>
-                      <span className="shrink-0 font-mono text-xs tabular-nums">
-                        {log.proxy_latency_ms.toFixed(2)}ms
-                      </span>
-                    </button>
+                        <span className="shrink-0 font-mono text-xs tabular-nums">
+                          {log.proxy_latency_ms.toFixed(2)}ms
+                        </span>
+                      </button>
+                    </StaggerItem>
                   );
                 })}
-              </div>
-            </div>
+              </StaggerGroup>
+            </EditorialReveal>
 
-            <div className="border border-border bg-background lg:col-span-7 flex flex-col justify-between p-6 space-y-5">
+            <EditorialReveal delay={0.12} className="border border-border bg-background lg:col-span-7 flex flex-col justify-between p-6 space-y-5">
               <div className="space-y-4">
                 <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
                   <span>TRACE · {activeLog?.request_id ?? "LIVE"}</span>
@@ -418,14 +463,18 @@ export function Overview() {
                       <span className="text-verified">SLA &lt; 5.00 MS</span>
                     </div>
                     <div className="flex items-end gap-2 h-14">
-                      {logs.map((l) => {
+                      {logs.map((l, idx) => {
                         const pct = Math.max(15, Math.min(100, Math.round((l.proxy_latency_ms / maxLatency) * 100)));
                         const isSel = activeLog?.id === l.id;
                         return (
                           <div key={l.id} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
-                            <div
+                            <motion.div
+                              initial={reducedMotion ? false : { scaleY: 0 }}
+                              whileInView={{ scaleY: 1 }}
+                              viewport={{ once: true, amount: 0.4 }}
+                              transition={{ duration: 0.5, delay: idx * 0.05, ease: [0.22, 1, 0.36, 1] }}
                               style={{ height: `${pct}%` }}
-                              className={`w-full transition-all duration-150 ${
+                              className={`w-full origin-bottom transition-colors duration-150 ${
                                 isSel ? "bg-[#1D1A5E]" : "bg-[#1D1A5E]/25"
                               }`}
                             />
@@ -446,7 +495,7 @@ export function Overview() {
                   DOWNLOAD EVIDENCE PACK →
                 </a>
               </div>
-            </div>
+            </EditorialReveal>
           </div>
         </div>
       </section>
@@ -454,7 +503,7 @@ export function Overview() {
       {/* 4. 5-MINUTE VPC DEPLOY + FAQ */}
       <section className="mx-auto max-w-[1160px] px-6 py-20">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-6 space-y-4">
+          <EditorialReveal className="lg:col-span-6 space-y-4">
             <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
               03 // SELF-HOSTED DEPLOYMENT
             </div>
@@ -485,17 +534,17 @@ docker compose -f deploy/docker-compose.yml up -d --build
 ./scripts/verify_production_readiness.sh`}
               </pre>
             </div>
-          </div>
+          </EditorialReveal>
 
-          <div className="lg:col-span-6">
+          <EditorialReveal delay={0.1} className="lg:col-span-6">
             <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground mb-4">
               FREQUENTLY ASKED QUESTIONS
             </div>
-            <div className="divide-y divide-border border-y border-border">
+            <StaggerGroup className="divide-y divide-border border-y border-border">
               {FAQS.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
-                  <div key={item.q}>
+                  <StaggerItem key={item.q}>
                     <button
                       type="button"
                       aria-expanded={isOpen}
@@ -508,16 +557,16 @@ docker compose -f deploy/docker-compose.yml up -d --build
                       <span>{item.q}</span>
                       <span className="font-mono text-sm">{isOpen ? "−" : "+"}</span>
                     </button>
-                    {isOpen && (
+                    <AccordionBody open={isOpen}>
                       <p className="pb-4 text-sm leading-[1.6] text-muted-foreground">
                         {item.a}
                       </p>
-                    )}
-                  </div>
+                    </AccordionBody>
+                  </StaggerItem>
                 );
               })}
-            </div>
-          </div>
+            </StaggerGroup>
+          </EditorialReveal>
         </div>
       </section>
     </div>
