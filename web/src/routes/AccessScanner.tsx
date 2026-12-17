@@ -383,8 +383,8 @@ export function AccessScanner() {
               code: `from openai import OpenAI\n\nclient = OpenAI(\n    base_url="${typeof window !== "undefined" ? window.location.origin : "http://localhost:8080"}/v1",\n    api_key="${mintedSecret || "rsk_live_your_key"}",\n    default_headers={\n        "X-Upstream-Authorization": "Bearer " + OPENAI_API_KEY,\n        "X-Rakshak-Rehydrate": "true",\n    },\n)`,
             },
             {
-              label: "NODE.JS / TYPESCRIPT (OPENAI SDK)",
-              code: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${typeof window !== "undefined" ? window.location.origin : "http://localhost:8080"}/v1",\n  apiKey: "${mintedSecret || "rsk_live_your_key"}",\n  defaultHeaders: {\n    "X-Upstream-Authorization": \`Bearer \${process.env.OPENAI_API_KEY}\`,\n    "X-Rakshak-Rehydrate": "true",\n  },\n});`,
+              label: "NODE.JS / LANGCHAIN (KEEP OPENAI AUTH)",
+              code: `import OpenAI from "openai";\n\nconst client = new OpenAI({\n  baseURL: "${typeof window !== "undefined" ? window.location.origin : "http://localhost:8080"}/v1",\n  apiKey: process.env.OPENAI_API_KEY,\n  defaultHeaders: {\n    "X-Rakshak-Key": "${mintedSecret || "rsk_live_your_key"}",\n    "X-Rakshak-Rehydrate": "true",\n  },\n});`,
             },
           ].map((snip) => (
             <div key={snip.label} className="border-[3px] border-border bg-muted p-4 space-y-2">

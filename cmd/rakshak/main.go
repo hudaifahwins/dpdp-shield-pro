@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -255,21 +255,26 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 }
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatalf("config error: %v", err)
+		slog.Error("config error", "err", err)
+		os.Exit(1)
 	}
 
 	ctx := context.Background()
 	store, err := db.Open(ctx, cfg.DevEmbedded, cfg.DatabaseURL, cfg.SQLitePath, cfg.HMACSecret, cfg.DefaultTenantID)
 	if err != nil {
-		log.Fatalf("database error: %v", err)
+		slog.Error("database error", "err", err)
+		os.Exit(1)
 	}
 	defer store.Close()
 
 	v, err := vault.New(cfg.MasterKEKHex, cfg.RedisURL, time.Duration(cfg.VaultTTLMinutes)*time.Minute)
 	if err != nil {
-		log.Fatalf("vault error: %v", err)
+		slog.Error("vault error", "err", err)
+		os.Exit(1)
 	}
 	defer func() { _ = v.Close() }()
 
@@ -284,9 +289,10 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("Rakshak AI listening on http://%s (dev_embedded=%v)", cfg.ListenAddr, cfg.DevEmbedded)
+		slog.Info("Rakshak AI listening", "addr", "http://"+cfg.ListenAddr, "dev_embedded", cfg.DevEmbedded, "env", cfg.Env)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("server error: %v", err)
+			slog.Error("server error", "err", err)
+			os.Exit(1)
 		}
 	}()
 
@@ -305,9 +311,9 @@ func main() {
 				warned, purged, err := store.RunRetentionSweep(c, cfg.DefaultTenantID, cfg.RetentionNoticeDays)
 				cancel()
 				if err != nil {
-					log.Printf("WARN: automated Rule 8 retention sweep error: %v", err)
+					slog.Warn("automated Rule 8 retention sweep error", "err", err)
 				} else if warned > 0 || purged > 0 {
-					log.Printf("INFO: automated Rule 8 sweep completed (warned=%d purged=%d)", warned, purged)
+					slog.Info("automated Rule 8 sweep completed", "warned", warned, "purged", purged)
 				}
 			}
 		}

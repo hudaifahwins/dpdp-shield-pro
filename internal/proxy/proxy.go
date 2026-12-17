@@ -213,6 +213,15 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, p auth.Pri
 	w.Header().Set("X-Rakshak-Session-ID", sessionID)
 	w.Header().Set("X-Rakshak-Proxy-Ms", fmt.Sprintf("%.2f", proxyMs))
 	w.Header().Set("X-Rakshak-Policy-Version", fmt.Sprintf("%d", pol.Version))
+	if len(piiCounts) > 0 {
+		parts := make([]string, 0, len(piiCounts))
+		for k, v := range piiCounts {
+			parts = append(parts, fmt.Sprintf("%s=%d", k, v))
+		}
+		w.Header().Set("X-Rakshak-Entities-Masked", strings.Join(parts, ","))
+	} else {
+		w.Header().Set("X-Rakshak-Entities-Masked", "none")
+	}
 
 	// Zero-Key Staging Mode or explicit staging-echo (disabled in production)
 	authHdr := r.Header.Get("Authorization")
