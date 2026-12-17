@@ -16,6 +16,46 @@ export function Card({
   );
 }
 
+export function CardHeader({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={`mb-4 flex flex-col gap-1 ${className}`}>{children}</div>;
+}
+
+export function CardTitle({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <h3 className={`font-display text-lg font-bold tracking-[-0.02em] text-foreground ${className}`}>{children}</h3>;
+}
+
+export function CardDescription({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <p className={`text-xs text-muted-foreground ${className}`}>{children}</p>;
+}
+
+export function CardContent({
+  className = "",
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return <div className={className}>{children}</div>;
+}
+
 export function Badge({
   variant = "neutral",
   children,
