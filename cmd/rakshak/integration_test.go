@@ -191,3 +191,121 @@ func TestLatencyGate1000EssentialInterceptions(t *testing.T) {
 		t.Fatalf("p99 proxy overhead %.3f ms exceeded 5.0 ms gate", p99)
 	}
 }
+
+func TestProductionModeRequiresAuthAndBlocksPolicyBypass(t *testing.T) {
+	h, store, cfg := newTestEnv(t, "", true)
+	cfg.Env = "production"
+	cfg.DevEmbedded = false
+	v, err := vault.New(cfg.MasterKEKHex, "", 30*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = v.Close() }()
+	prodH := BuildServer(cfg, store, v, nil, true)
+
+	// 1. Control plane must reject unauthenticated requests in production
+	reqStats := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/stats", nil)
+	recStats := httptest.NewRecorder()
+	prodH.ServeHTTP(recStats, reqStats)
+	if recStats.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on /api/v1/dashboard/stats in production, got %d", recStats.Code)
+	}
+
+	// 2. X-Rakshak-Action: shadow_audit must NOT disable PII redaction in production
+	body := []byte(`{"model":"gpt-4o-mini","messages":[{"role":"user","content":"PAN ABCPD1234F"}]}`)
+	reqProxy := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewReader(body))
+	reqProxy.Header.Set("Authorization", "Bearer "+cfg.AdminBootstrapKey)
+	reqProxy.Header.Set("X-Rakshak-Action", "shadow_audit")
+	recProxy := httptest.NewRecorder()
+	prodH.ServeHTTP(recProxy, reqProxy)
+	if recProxy.Code != http.StatusOK {
+		t.Fatalf("expected 200 on authenticated proxy call, got %d", recProxy.Code)
+	}
+	if bytes.Contains(recProxy.Body.Bytes(), []byte("ABCPD1234F")) {
+		t.Fatalf("shadow_audit override bypassed PII redaction in production: %s", recProxy.Body.String())
+	}
+
+	// 3. Exchange API key for HttpOnly signed session cookie and access /api/v1/dashboard/stats
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewBufferString(`{"api_key":"`+cfg.AdminBootstrapKey+`"}`))
+	loginRec := httptest.NewRecorder()
+	prodH.ServeHTTP(loginRec, loginReq)
+	if loginRec.Code != http.StatusOK || len(loginRec.Result().Cookies()) == 0 {
+		t.Fatalf("expected 200 + session cookie on login, got %d cookies=%d", loginRec.Code, len(loginRec.Result().Cookies()))
+	}
+	sessCookie := loginRec.Result().Cookies()[0]
+	authedStats := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/stats", nil)
+	authedStats.AddCookie(sessCookie)
+	authedRec := httptest.NewRecorder()
+	prodH.ServeHTTP(authedRec, authedStats)
+	if authedRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 with signed session cookie, got %d", authedRec.Code)
+	}
+
+	// 4. Mint scoped auditor API key -> verify 403 on write -> revoke -> verify 401
+	mintReq := httptest.NewRequest(http.MethodPost, "/api/v1/api-keys", bytes.NewBufferString(`{"name":"bank-auditor","role":"auditor","rate_limit_rpm":120}`))
+	mintReq.AddCookie(sessCookie)
+	mintRec := httptest.NewRecorder()
+	prodH.ServeHTTP(mintRec, mintReq)
+	if mintRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 minting API key, got %d: %s", mintRec.Code, mintRec.Body.String())
+	}
+	var minted struct {
+		APIKey    struct{ ID string `json:"id"` } `json:"api_key"`
+		SecretKey string                          `json:"secret_key"`
+	}
+	_ = json.Unmarshal(mintRec.Body.Bytes(), &minted)
+
+	auditorWrite := httptest.NewRequest(http.MethodPost, "/api/v1/notices", bytes.NewBufferString(`{"purpose_code":"TEST","title":"Test"}`))
+	auditorWrite.Header.Set("Authorization", "Bearer "+minted.SecretKey)
+	auditorRec := httptest.NewRecorder()
+	prodH.ServeHTTP(auditorRec, auditorWrite)
+	if auditorRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for auditor calling POST /notices, got %d", auditorRec.Code)
+	}
+
+	revokeReq := httptest.NewRequest(http.MethodDelete, "/api/v1/api-keys/"+minted.APIKey.ID, nil)
+	revokeReq.AddCookie(sessCookie)
+	revokeRec := httptest.NewRecorder()
+	prodH.ServeHTTP(revokeRec, revokeReq)
+	if revokeRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 revoking API key, got %d", revokeRec.Code)
+	}
+	revokedCall := httptest.NewRequest(http.MethodGet, "/api/v1/dashboard/stats", nil)
+	revokedCall.Header.Set("Authorization", "Bearer "+minted.SecretKey)
+	revokedRec := httptest.NewRecorder()
+	prodH.ServeHTTP(revokedRec, revokedCall)
+	if revokedRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after API key revocation, got %d", revokedRec.Code)
+	}
+
+	// 5. PII Leak Exposure Scanner (JSON + HTML)
+	scanReq := httptest.NewRequest(http.MethodPost, "/api/v1/scanner/audit", bytes.NewBufferString(`{"company_name":"Test NBFC","raw_text":"PAN ABCPD1234F mobile +91 9876543210"}`))
+	scanReq.AddCookie(sessCookie)
+	scanRec := httptest.NewRecorder()
+	prodH.ServeHTTP(scanRec, scanReq)
+	if scanRec.Code != http.StatusOK || !bytes.Contains(scanRec.Body.Bytes(), []byte("IN_PAN")) {
+		t.Fatalf("expected 200 with IN_PAN detection in leak audit, got %d: %s", scanRec.Code, scanRec.Body.String())
+	}
+
+	// 6. Processor SSRF block on registration
+	ssrfReq := httptest.NewRequest(http.MethodPost, "/api/v1/processors", bytes.NewBufferString(`{"name":"evil","webhook_url":"http://169.254.169.254/latest/meta-data/"}`))
+	ssrfReq.AddCookie(sessCookie)
+	ssrfRec := httptest.NewRecorder()
+	prodH.ServeHTTP(ssrfRec, ssrfReq)
+	if ssrfRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 blocking SSRF processor URL, got %d", ssrfRec.Code)
+	}
+
+	// 7. /readyz and /metrics
+	readyRec := httptest.NewRecorder()
+	prodH.ServeHTTP(readyRec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if readyRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 on /readyz, got %d", readyRec.Code)
+	}
+	metricsRec := httptest.NewRecorder()
+	prodH.ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if metricsRec.Code != http.StatusOK || !bytes.Contains(metricsRec.Body.Bytes(), []byte("rakshak_proxy_requests_total")) {
+		t.Fatalf("expected Prometheus metrics on /metrics, got %d", metricsRec.Code)
+	}
+	_ = h
+}

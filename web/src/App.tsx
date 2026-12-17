@@ -16,9 +16,12 @@ import { DocumentRedactor } from "@/routes/DocumentRedactor";
 import { NoticesSDK } from "@/routes/NoticesSDK";
 import { DSARQueue } from "@/routes/DSARQueue";
 import { BreachRunbooks } from "@/routes/BreachRunbooks";
+import { AccessScanner } from "@/routes/AccessScanner";
+import { api } from "@/lib/api";
 
 const NAV = [
   { to: "/", label: "Overview" },
+  { to: "/scanner", label: "Audit" },
   { to: "/proxy", label: "Proxy" },
   { to: "/audit", label: "Ledger" },
   { to: "/redactor", label: "Redactor" },
@@ -30,7 +33,27 @@ const NAV = [
 function ShellLayout() {
   const [dark, setDark] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [loginKey, setLoginKey] = useState("");
+  const [loginErr, setLoginErr] = useState("");
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  useEffect(() => {
+    api.authMe().then(() => setAuthRequired(false)).catch(() => setAuthRequired(true));
+  }, []);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginErr("");
+    try {
+      await api.authLogin(loginKey.trim());
+      setAuthRequired(false);
+      setLoginKey("");
+      window.location.reload();
+    } catch (err) {
+      setLoginErr(err instanceof Error ? err.message : "Invalid API key");
+    }
+  };
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -126,7 +149,36 @@ function ShellLayout() {
       </header>
 
       <main className="flex-1">
-        <Outlet />
+        {authRequired ? (
+          <div className="mx-auto max-w-md px-5 py-20">
+            <div className="panel-surface p-6 space-y-4">
+              <div className="font-mono text-xs font-bold uppercase text-primary">PRODUCTION ACCESS GATE // RBAC</div>
+              <h1 className="font-display text-3xl text-foreground">SIGN IN TO RAKSHAK AI</h1>
+              <p className="text-sm text-muted-foreground">
+                Enter your tenant API key or bootstrap key to mint an HttpOnly signed operator session.
+              </p>
+              <form onSubmit={handleLogin} className="space-y-3">
+                <input
+                  type="password"
+                  value={loginKey}
+                  onChange={(e) => setLoginKey(e.target.value)}
+                  placeholder="rsk_live_..."
+                  required
+                  className="w-full h-11 border-[3px] border-border bg-card px-3 font-mono text-sm text-foreground"
+                />
+                {loginErr && <div className="font-mono text-xs font-bold text-primary">{loginErr}</div>}
+                <button
+                  type="submit"
+                  className="w-full h-11 border-[3px] border-border bg-primary font-display text-lg uppercase text-primary-foreground shadow-[4px_4px_0_var(--border)] cursor-pointer"
+                >
+                  AUTHENTICATE SESSION
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </main>
 
       <footer className="border-t-[3px] border-border bg-card">
@@ -157,10 +209,11 @@ const proxyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/proxy"
 const auditRoute = createRoute({ getParentRoute: () => rootRoute, path: "/audit", component: AuditLedger });
 const redactorRoute = createRoute({ getParentRoute: () => rootRoute, path: "/redactor", component: DocumentRedactor });
 const noticesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/notices", component: NoticesSDK });
+const scannerRoute = createRoute({ getParentRoute: () => rootRoute, path: "/scanner", component: AccessScanner });
 const dsarRoute = createRoute({ getParentRoute: () => rootRoute, path: "/dsar", component: DSARQueue });
 const breachesRoute = createRoute({ getParentRoute: () => rootRoute, path: "/breaches", component: BreachRunbooks });
 
-const routeTree = rootRoute.addChildren([indexRoute, proxyRoute, auditRoute, redactorRoute, noticesRoute, dsarRoute, breachesRoute]);
+const routeTree = rootRoute.addChildren([indexRoute, scannerRoute, proxyRoute, auditRoute, redactorRoute, noticesRoute, dsarRoute, breachesRoute]);
 const router = createRouter({ routeTree });
 
 export default function App() {

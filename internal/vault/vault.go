@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"sync"
 	"time"
@@ -33,9 +34,15 @@ type Vault struct {
 	ttl       time.Duration
 	rdb       *redis.Client
 
-	mu       sync.RWMutex
-	mem      map[string]EnvelopeEntry
-	counters map[string]int
+	sessionLocks [64]sync.Mutex
+	memMu        sync.RWMutex
+	mem          map[string]EnvelopeEntry
+}
+
+func (v *Vault) shardLock(sessionID string) *sync.Mutex {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(sessionID))
+	return &v.sessionLocks[h.Sum32()%64]
 }
 
 // New creates a Vault using a 32-byte Master KEK (hex-encoded) and optional Redis/Valkey URL.
@@ -51,7 +58,6 @@ func New(masterKEKHex string, redisURL string, ttl time.Duration) (*Vault, error
 		masterKEK: kek,
 		ttl:       ttl,
 		mem:       make(map[string]EnvelopeEntry),
-		counters:  make(map[string]int),
 	}
 	if redisURL != "" {
 		opts, err := redis.ParseURL(redisURL)
@@ -85,8 +91,9 @@ func (v *Vault) GetOrCreateToken(ctx context.Context, sessionID, entityType, raw
 	sum := sha256.Sum256([]byte(sessionID + "|" + entityType + "|" + rawValue))
 	token := fmt.Sprintf("[%s:tok_%s]", entityType, hex.EncodeToString(sum[:6]))
 
-	v.mu.Lock()
-	defer v.mu.Unlock()
+	sl := v.shardLock(sessionID)
+	sl.Lock()
+	defer sl.Unlock()
 
 	tokens, err := v.loadSessionMapLocked(ctx, sessionID)
 	if err != nil {
@@ -103,8 +110,9 @@ func (v *Vault) GetOrCreateToken(ctx context.Context, sessionID, entityType, raw
 
 // LookupSessionMap returns all token -> rawValue mappings for a session (decrypted in memory).
 func (v *Vault) LookupSessionMap(ctx context.Context, sessionID string) (map[string]string, error) {
-	v.mu.RLock()
-	defer v.mu.RUnlock()
+	sl := v.shardLock(sessionID)
+	sl.Lock()
+	defer sl.Unlock()
 	return v.loadSessionMapLocked(ctx, sessionID)
 }
 
@@ -121,9 +129,16 @@ func (v *Vault) loadSessionMapLocked(ctx context.Context, sessionID string) (map
 		}
 	}
 	if !found {
+		nowUnix := time.Now().Unix()
+		v.memMu.RLock()
 		e, ok := v.mem[sessionID]
-		if !ok || time.Now().Unix() > e.ExpiresAt {
-			delete(v.mem, sessionID)
+		v.memMu.RUnlock()
+		if !ok || nowUnix > e.ExpiresAt {
+			if ok {
+				v.memMu.Lock()
+				delete(v.mem, sessionID)
+				v.memMu.Unlock()
+			}
 			return map[string]string{}, nil
 		}
 		entry = e
@@ -173,7 +188,17 @@ func (v *Vault) saveSessionMapLocked(ctx context.Context, sessionID string, toke
 			return nil
 		}
 	}
+	nowUnix := time.Now().Unix()
+	v.memMu.Lock()
+	if len(v.mem) > 1024 {
+		for k, e := range v.mem {
+			if nowUnix > e.ExpiresAt {
+				delete(v.mem, k)
+			}
+		}
+	}
 	v.mem[sessionID] = entry
+	v.memMu.Unlock()
 	return nil
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"log"
 	"net/http"
@@ -29,7 +30,7 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	authenticator := auth.NewAuthenticator(cfg.DefaultTenantID, cfg.AdminBootstrapKey, func(keyHash string) (string, auth.Role, int, bool) {
 		tid, role, rpm, ok := store.LookupAPIKey(keyHash)
 		return tid, auth.Role(role), rpm, ok
-	})
+	}).WithSessionSecret(cfg.SessionSecret)
 
 	gw := proxy.NewGateway(cfg, store, v, ner)
 	ch := &compliance.Handler{
@@ -47,6 +48,54 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok","service":"rakshak-ai"}`))
+	})
+
+	r.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		ctxPing, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := store.Ping(ctxPing); err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = json.NewEncoder(w).Encode(map[string]string{"status": "not_ready", "db": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"status":       "ready",
+			"db":           "ok",
+			"env":          cfg.Env,
+			"dev_embedded": cfg.DevEmbedded,
+		})
+	})
+
+	r.Get("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		m := gw.MetricsSnapshot()
+		stats, _ := store.GetDashboardStats(r.Context(), cfg.DefaultTenantID)
+		chainValid := 0
+		if stats.LedgerChainValid {
+			chainValid = 1
+		}
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		_, _ = fmt.Fprintf(w,
+			"# HELP rakshak_proxy_requests_total Total AI proxy requests handled since startup.\n"+
+				"# TYPE rakshak_proxy_requests_total counter\n"+
+				"rakshak_proxy_requests_total %d\n"+
+				"# HELP rakshak_pii_entities_masked_total Total PII/secret entities masked since startup.\n"+
+				"# TYPE rakshak_pii_entities_masked_total counter\n"+
+				"rakshak_pii_entities_masked_total %d\n"+
+				"# HELP rakshak_fail_closed_blocks_total Total fail-closed 503 blocks on strict NER outage.\n"+
+				"# TYPE rakshak_fail_closed_blocks_total counter\n"+
+				"rakshak_fail_closed_blocks_total %d\n"+
+				"# HELP rakshak_audit_logs_dropped_total Total Rule 6 audit logs dropped due to buffer saturation.\n"+
+				"# TYPE rakshak_audit_logs_dropped_total counter\n"+
+				"rakshak_audit_logs_dropped_total %d\n"+
+				"# HELP rakshak_ledger_chain_valid Cryptographic HMAC consent ledger verification status (1=valid, 0=tampered).\n"+
+				"# TYPE rakshak_ledger_chain_valid gauge\n"+
+				"rakshak_ledger_chain_valid %d\n"+
+				"# HELP rakshak_avg_proxy_latency_ms Rolling average proxy latency in milliseconds.\n"+
+				"# TYPE rakshak_avg_proxy_latency_ms gauge\n"+
+				"rakshak_avg_proxy_latency_ms %.3f\n",
+			m.TotalRequests, m.TotalEntitiesMasked, m.FailClosedBlocks, m.DroppedAudits, chainValid, stats.AvgProxyLatencyMs,
+		)
 	})
 
 	// Helper to authenticate and optionally enforce roles
@@ -69,48 +118,63 @@ func BuildServer(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nercl
 		}
 	}
 
+	// In staging/production (or when DevEmbedded is false), never allow unauthenticated control-plane access.
+	requireAdminKey := !strings.EqualFold(cfg.Env, "development") || !cfg.DevEmbedded
+
 	// Data Plane: OpenAI / Anthropic / Gemini reverse proxy & Document Redaction
 	proxyHandler := withAuth(requireProxyKey, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
-		gw.HandleProxy(w, r, p.TenantID)
+		gw.HandleProxy(w, r, p)
 	})
 	r.Post("/v1/chat/completions", proxyHandler)
 	r.Post("/v1/responses", proxyHandler)
 	r.Post("/v1/messages", proxyHandler)
 	r.Post("/v1beta/*", proxyHandler)
-	r.Post("/v1/documents/redact", withAuth(false, nil, ch.RedactDocument))
+	r.Post("/v1/documents/redact", withAuth(requireAdminKey, nil, ch.RedactDocument))
 
 	// Control Plane: Compliance API (/api/v1/*)
 	r.Route("/api/v1", func(api chi.Router) {
-		api.Get("/dashboard/stats", withAuth(false, nil, ch.GetStats))
-		api.Get("/notices", withAuth(false, nil, ch.ListNotices))
-		api.Post("/notices", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.CreateNotice))
-		api.Post("/consent", withAuth(false, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		api.Post("/auth/login", ch.AuthLogin)
+		api.Post("/auth/logout", ch.AuthLogout)
+		api.Get("/auth/me", withAuth(requireAdminKey, nil, ch.AuthMe))
+
+		api.Get("/api-keys", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer, auth.RoleAuditor}, ch.ListAPIKeys))
+		api.Post("/api-keys", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner}, ch.CreateAPIKey))
+		api.Delete("/api-keys/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner}, ch.RevokeAPIKey))
+
+		api.Post("/scanner/audit", withAuth(requireAdminKey, nil, ch.RunLeakAudit))
+
+		api.Get("/dashboard/stats", withAuth(requireAdminKey, nil, ch.GetStats))
+		api.Get("/notices", withAuth(requireAdminKey, nil, ch.ListNotices))
+		api.Post("/notices", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.CreateNotice))
+		api.Post("/consent", withAuth(requireAdminKey, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			ch.RecordConsent(w, r, p, "GRANT")
 		}))
-		api.Post("/withdraw", withAuth(false, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+		api.Post("/withdraw", withAuth(requireAdminKey, nil, func(w http.ResponseWriter, r *http.Request, p auth.Principal) {
 			ch.RecordConsent(w, r, p, "WITHDRAW")
 		}))
-		api.Get("/ledger", withAuth(false, nil, ch.ListLedger))
-		api.Get("/ledger/verify-chain", withAuth(false, nil, ch.VerifyChain))
-		api.Get("/principal/{id}/summary", withAuth(false, nil, ch.PrincipalSummary))
+		api.Get("/ledger", withAuth(requireAdminKey, nil, ch.ListLedger))
+		api.Get("/ledger/verify-chain", withAuth(requireAdminKey, nil, ch.VerifyChain))
+		api.Get("/principal/{id}/summary", withAuth(requireAdminKey, nil, ch.PrincipalSummary))
 
-		api.Post("/portal/requests", withAuth(false, nil, ch.CreateDSAR))
-		api.Get("/requests", withAuth(false, nil, ch.ListDSAR))
-		api.Patch("/requests/{id}", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.PatchDSAR))
+		api.Post("/portal/requests", withAuth(requireAdminKey, nil, ch.CreateDSAR))
+		api.Get("/requests", withAuth(requireAdminKey, nil, ch.ListDSAR))
+		api.Patch("/requests/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.PatchDSAR))
 
-		api.Get("/processors", withAuth(false, nil, ch.ListProcessors))
-		api.Post("/processors/{id}/test-ping", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.TestPingProcessor))
-		api.Post("/retention/run-sweep", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.RunRetentionSweep))
+		api.Get("/processors", withAuth(requireAdminKey, nil, ch.ListProcessors))
+		api.Post("/processors", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.CreateProcessor))
+		api.Delete("/processors/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.DeleteProcessor))
+		api.Post("/processors/{id}/test-ping", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.TestPingProcessor))
+		api.Post("/retention/run-sweep", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO}, ch.RunRetentionSweep))
 
-		api.Get("/incidents", withAuth(false, nil, ch.ListIncidents))
-		api.Post("/incidents", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.CreateIncident))
-		api.Patch("/incidents/{id}", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.PatchIncident))
+		api.Get("/incidents", withAuth(requireAdminKey, nil, ch.ListIncidents))
+		api.Post("/incidents", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.CreateIncident))
+		api.Patch("/incidents/{id}", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleDPO, auth.RoleEngineer}, ch.PatchIncident))
 
-		api.Get("/reports/evidence-pack", withAuth(false, nil, ch.EvidencePack))
-		api.Get("/policies", withAuth(false, nil, ch.ListPolicies))
-		api.Post("/policies", withAuth(false, []auth.Role{auth.RoleOwner, auth.RoleEngineer}, ch.SavePolicy))
-		api.Get("/audit-logs", withAuth(false, nil, ch.ListAuditLogs))
-		api.Get("/audit-logs/export.csv", withAuth(false, nil, ch.ExportAuditCSV))
+		api.Get("/reports/evidence-pack", withAuth(requireAdminKey, nil, ch.EvidencePack))
+		api.Get("/policies", withAuth(requireAdminKey, nil, ch.ListPolicies))
+		api.Post("/policies", withAuth(requireAdminKey, []auth.Role{auth.RoleOwner, auth.RoleEngineer}, ch.SavePolicy))
+		api.Get("/audit-logs", withAuth(requireAdminKey, nil, ch.ListAuditLogs))
+		api.Get("/audit-logs/export.csv", withAuth(requireAdminKey, nil, ch.ExportAuditCSV))
 	})
 
 	// Embedded React SPA + /privacy-portal + /dpdp-consent.js
@@ -153,6 +217,9 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'")
+		if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			w.Header().Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -177,10 +244,13 @@ func main() {
 	defer func() { _ = v.Close() }()
 
 	ner := nerclient.New(cfg.NERServiceURL, 1500*time.Millisecond)
+	requireProxyKey := !strings.EqualFold(cfg.Env, "development") || !cfg.DevEmbedded
 	srv := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           BuildServer(cfg, store, v, ner, false),
+		Handler:           BuildServer(cfg, store, v, ner, requireProxyKey),
 		ReadHeaderTimeout: 10 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	go func() {

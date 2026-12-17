@@ -105,7 +105,12 @@ export interface BreachIncident {
 }
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const headers = new Headers(init?.headers || {});
+  const savedKey = typeof window !== "undefined" ? window.localStorage.getItem("rakshak_api_key") : null;
+  if (savedKey && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${savedKey}`);
+  }
+  const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     const txt = await res.text();
     throw new Error(txt || `HTTP ${res.status}`);
@@ -162,4 +167,46 @@ export const api = {
       body: JSON.stringify(body),
     }),
   principalSummary: (id: string) => req<Record<string, unknown>>(`/api/v1/principal/${encodeURIComponent(id)}/summary`),
+  authMe: () => req<{ authenticated: boolean; strict_auth: boolean; env: string; tenant_id: string; role: string; key_id: string }>("/api/v1/auth/me"),
+  authLogin: (api_key: string) =>
+    req<{ authenticated: boolean; tenant_id: string; role: string; key_id: string }>("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ api_key }),
+    }),
+  authLogout: () => req<{ logged_out: boolean }>("/api/v1/auth/logout", { method: "POST" }),
+  apiKeys: () =>
+    req<{ api_keys: Array<{ id: string; name: string; key_prefix: string; scopes: string[]; rate_limit_rpm: number; revoked_at?: string; created_at: string }> }>("/api/v1/api-keys"),
+  createApiKey: (body: { name: string; role: string; rate_limit_rpm: number }) =>
+    req<{ api_key: { id: string; name: string; key_prefix: string }; secret_key: string; warning: string }>("/api/v1/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  revokeApiKey: (id: string) => req<{ revoked: boolean; id: string }>(`/api/v1/api-keys/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  createProcessor: (body: { name: string; category: string; webhook_url: string; dpa_signed: boolean }) =>
+    req<DownstreamProcessor>("/api/v1/processors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  deleteProcessor: (id: string) => req<{ deleted: boolean; id: string }>(`/api/v1/processors/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  runLeakAudit: (body: { company_name: string; raw_text: string }) =>
+    req<{
+      company_name: string;
+      samples_analyzed: number;
+      samples_with_leaks: number;
+      total_entities_found: number;
+      entity_breakdown: Record<string, number>;
+      risk_score: number;
+      severity: string;
+      statutory_exposure: string;
+      recommended_dsl: string;
+      samples: Array<{ index: number; leaks_found: number; entities: Record<string, number>; redacted: string }>;
+      generated_at: string;
+    }>("/api/v1/scanner/audit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
 };

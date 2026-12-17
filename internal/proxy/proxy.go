@@ -7,13 +7,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/rakshak-ai/rakshak-dpdp/internal/auth"
 	"github.com/rakshak-ai/rakshak-dpdp/internal/config"
 	"github.com/rakshak-ai/rakshak-dpdp/internal/db"
 	"github.com/rakshak-ai/rakshak-dpdp/internal/detector"
@@ -29,16 +32,36 @@ type cachedPolicies struct {
 	expiresAt time.Time
 }
 
+type GatewayMetrics struct {
+	TotalRequests       int64
+	TotalEntitiesMasked int64
+	FailClosedBlocks    int64
+	DroppedAudits       int64
+}
+
 type Gateway struct {
-	cfg     *config.Config
-	store   *db.Store
-	vault   *vault.Vault
-	ner     *nerclient.Client
-	http    *http.Client
-	auditCh chan db.ProcessingAuditLog
+	cfg                 *config.Config
+	store               *db.Store
+	vault               *vault.Vault
+	ner                 *nerclient.Client
+	http                *http.Client
+	auditCh             chan db.ProcessingAuditLog
+	totalRequests       atomic.Int64
+	totalEntitiesMasked atomic.Int64
+	failClosedBlocks    atomic.Int64
+	droppedAudits       atomic.Int64
 
 	polMu    sync.RWMutex
 	polCache map[string]cachedPolicies
+}
+
+func (g *Gateway) MetricsSnapshot() GatewayMetrics {
+	return GatewayMetrics{
+		TotalRequests:       g.totalRequests.Load(),
+		TotalEntitiesMasked: g.totalEntitiesMasked.Load(),
+		FailClosedBlocks:    g.failClosedBlocks.Load(),
+		DroppedAudits:       g.droppedAudits.Load(),
+	}
 }
 
 func NewGateway(cfg *config.Config, store *db.Store, v *vault.Vault, ner *nerclient.Client) *Gateway {
@@ -86,12 +109,17 @@ func (g *Gateway) emitAuditAsync(entry db.ProcessingAuditLog) {
 	select {
 	case g.auditCh <- entry:
 	default:
-		// Bounded channel drop protection: never stall live AI traffic on DB slowdown.
+		n := g.droppedAudits.Add(1)
+		if n == 1 || n%100 == 0 {
+			log.Printf("WARN: audit buffer full; dropped %d Rule 6 audit log(s)", n)
+		}
 	}
 }
 
 // HandleProxy processes /v1/chat/completions, /v1/responses, /v1/messages, and /v1beta/...
-func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID string) {
+func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, p auth.Principal) {
+	g.totalRequests.Add(1)
+	tenantID := p.TenantID
 	start := time.Now()
 	reqID := "req_" + uuid.NewString()[:12]
 
@@ -104,15 +132,18 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 	policies := g.getPoliciesCached(r.Context(), tenantID)
 	pol := policy.MatchRoute(policies, r.URL.Path)
 
-	// Allow header override for live workbench testing
-	if modeHdr := r.Header.Get("X-Rakshak-Policy-Mode"); modeHdr == "essential" || modeHdr == "strict" {
-		pol.Mode = modeHdr
-	}
-	if failHdr := r.Header.Get("X-Rakshak-Fail-Mode"); failHdr == "closed" || failHdr == "open" {
-		pol.FailMode = failHdr
-	}
-	if actHdr := r.Header.Get("X-Rakshak-Action"); actHdr == "tokenize" || actHdr == "redact" || actHdr == "block" || actHdr == "shadow_audit" {
-		pol.Action = actHdr
+	// Allow header override ONLY in non-production for Owner/Engineer roles (never let arbitrary callers bypass PII rules in prod).
+	allowOverride := !strings.EqualFold(g.cfg.Env, "production") && (p.Role == auth.RoleOwner || p.Role == auth.RoleEngineer)
+	if allowOverride {
+		if modeHdr := r.Header.Get("X-Rakshak-Policy-Mode"); modeHdr == "essential" || modeHdr == "strict" {
+			pol.Mode = modeHdr
+		}
+		if failHdr := r.Header.Get("X-Rakshak-Fail-Mode"); failHdr == "closed" || failHdr == "open" {
+			pol.FailMode = failHdr
+		}
+		if actHdr := r.Header.Get("X-Rakshak-Action"); actHdr == "tokenize" || actHdr == "redact" || actHdr == "block" || actHdr == "shadow_audit" {
+			pol.Action = actHdr
+		}
 	}
 
 	compiledRule, err := policy.Compile(pol)
@@ -141,6 +172,7 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 		var nerFailed bool
 		transformed, err := g.walkJSON(r.Context(), parsed, sessionID, pol, allowlist, piiCounts, &nerMs, &nerFailed)
 		if err != nil || (nerFailed && pol.Mode == "strict" && pol.FailMode == "closed") {
+			g.failClosedBlocks.Add(1)
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"error":"strict NER detector unavailable and route fail_mode=closed","code":"RAKSHAK_FAIL_CLOSED"}`))
@@ -170,6 +202,9 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 		preview = res
 	}
 
+	for _, c := range piiCounts {
+		g.totalEntitiesMasked.Add(int64(c))
+	}
 	proxyMs := float64(time.Since(start).Microseconds()) / 1000.0
 	provider := detectProvider(r.URL.Path)
 	model := extractModel(parsed)
@@ -179,9 +214,13 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 	w.Header().Set("X-Rakshak-Proxy-Ms", fmt.Sprintf("%.2f", proxyMs))
 	w.Header().Set("X-Rakshak-Policy-Version", fmt.Sprintf("%d", pol.Version))
 
-	// Zero-Key Staging Mode or explicit staging-echo
-	stagingEcho := strings.EqualFold(r.Header.Get("X-Rakshak-Mode"), "staging-echo") ||
-		(r.Header.Get("X-Upstream-Authorization") == "" && r.Header.Get("x-api-key") == "" && !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer sk-"))
+	// Zero-Key Staging Mode or explicit staging-echo (disabled in production)
+	authHdr := r.Header.Get("Authorization")
+	hasUpstreamAuth := r.Header.Get("X-Upstream-Authorization") != "" ||
+		r.Header.Get("x-api-key") != "" ||
+		(authHdr != "" && !strings.HasPrefix(authHdr, "Bearer rsk_"))
+	stagingEcho := (!strings.EqualFold(g.cfg.Env, "production") && strings.EqualFold(r.Header.Get("X-Rakshak-Mode"), "staging-echo")) ||
+		!hasUpstreamAuth
 
 	if stagingEcho {
 		streamRequested := isStreamRequested(parsed)
@@ -204,6 +243,7 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 		return
 	}
 	upReq.Header.Set("Content-Type", "application/json")
+	upReq.Header.Set("Accept-Encoding", "identity")
 	if upAuth := r.Header.Get("X-Upstream-Authorization"); upAuth != "" {
 		upReq.Header.Set("Authorization", upAuth)
 	} else if authz := r.Header.Get("Authorization"); authz != "" {
@@ -229,7 +269,7 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 
 	isSSE := strings.Contains(upResp.Header.Get("Content-Type"), "text/event-stream")
 	for k, vals := range upResp.Header {
-		if strings.EqualFold(k, "Content-Length") {
+		if strings.EqualFold(k, "Content-Length") || strings.EqualFold(k, "Content-Encoding") || strings.EqualFold(k, "Transfer-Encoding") {
 			continue
 		}
 		for _, val := range vals {
@@ -244,13 +284,25 @@ func (g *Gateway) HandleProxy(w http.ResponseWriter, r *http.Request, tenantID s
 		scanner.Buffer(make([]byte, 64*1024), 2*1024*1024)
 		for scanner.Scan() {
 			line := scanner.Text()
-			if strings.HasPrefix(line, "data: ") && line != "data: [DONE]" {
+			if line == "data: [DONE]" {
+				if flushed := sf.Flush(); flushed != "" {
+					emitSyntheticSSEDelta(w, provider, flushed)
+				}
+				_, _ = fmt.Fprintf(w, "data: [DONE]\n\n")
+			} else if strings.HasPrefix(line, "data: ") {
 				payload := strings.TrimPrefix(line, "data: ")
-				filtered := sf.FilterBatch(payload)
-				_, _ = fmt.Fprintf(w, "data: %s\n\n", filtered)
+				if outPayload, emit := filterSSEPayload(sf, payload); emit {
+					_, _ = fmt.Fprintf(w, "data: %s\n\n", outPayload)
+				}
 			} else {
 				_, _ = fmt.Fprintf(w, "%s\n", line)
 			}
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		if flushed := sf.Flush(); flushed != "" {
+			emitSyntheticSSEDelta(w, provider, flushed)
 			if flusher != nil {
 				flusher.Flush()
 			}
@@ -454,6 +506,59 @@ func extractPreview(parsed any) string {
 	}
 	b, _ := json.Marshal(m)
 	return string(b)
+}
+
+func filterSSEPayload(sf *StreamFilter, payload string) (string, bool) {
+	var obj map[string]any
+	if json.Unmarshal([]byte(payload), &obj) != nil {
+		return sf.FilterBatch(payload), true
+	}
+	// OpenAI chat.completion.chunk: choices[0].delta.content
+	if choices, ok := obj["choices"].([]any); ok && len(choices) > 0 {
+		if c0, ok := choices[0].(map[string]any); ok {
+			if delta, ok := c0["delta"].(map[string]any); ok {
+				if content, ok := delta["content"].(string); ok && content != "" {
+					emitted := sf.WriteChunk(content)
+					if emitted == "" {
+						return "", false
+					}
+					delta["content"] = emitted
+					b, _ := json.Marshal(obj)
+					return string(b), true
+				}
+			}
+		}
+	}
+	// Anthropic content_block_delta: delta.text
+	if delta, ok := obj["delta"].(map[string]any); ok {
+		if txt, ok := delta["text"].(string); ok && txt != "" {
+			emitted := sf.WriteChunk(txt)
+			if emitted == "" {
+				return "", false
+			}
+			delta["text"] = emitted
+			b, _ := json.Marshal(obj)
+			return string(b), true
+		}
+	}
+	return sf.FilterBatch(payload), true
+}
+
+func emitSyntheticSSEDelta(w http.ResponseWriter, provider, text string) {
+	var chunk map[string]any
+	if provider == "anthropic" {
+		chunk = map[string]any{
+			"type":  "content_block_delta",
+			"delta": map[string]any{"type": "text_delta", "text": text},
+		}
+	} else {
+		chunk = map[string]any{
+			"object":  "chat.completion.chunk",
+			"choices": []map[string]any{{"index": 0, "delta": map[string]string{"content": text}}},
+		}
+	}
+	b, _ := json.Marshal(chunk)
+	_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 }
 
 func truncate(s string, max int) string {

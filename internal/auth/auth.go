@@ -1,10 +1,15 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
+	"fmt"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,6 +58,14 @@ func (l *SlidingWindowLimiter) Allow(key string, limit int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if len(l.buckets) > 4096 {
+		for k, ts := range l.buckets {
+			if len(ts) == 0 || !ts[len(ts)-1].After(cutoff) {
+				delete(l.buckets, k)
+			}
+		}
+	}
+
 	times := l.buckets[key]
 	kept := times[:0]
 	for _, t := range times {
@@ -89,11 +102,14 @@ type KeyValidator func(keyHash string) (tenantID string, role Role, rpm int, ok 
 // Middleware enforces API key or OIDC/session auth + sliding-window rate limit.
 // When allowUIAnonymous is true (for same-origin local SPA console requests), requests without
 // an Authorization header are mapped to the default tenant's owner role unless strictAuth is required.
+const SessionCookieName = "rakshak_session"
+
 type Authenticator struct {
-	DefaultTenantID string
+	DefaultTenantID  string
 	BootstrapKeyHash string
-	ValidateKey     KeyValidator
-	Limiter         *SlidingWindowLimiter
+	SessionSecret    []byte
+	ValidateKey      KeyValidator
+	Limiter          *SlidingWindowLimiter
 }
 
 func NewAuthenticator(defaultTenantID, bootstrapKey string, validator KeyValidator) *Authenticator {
@@ -103,6 +119,63 @@ func NewAuthenticator(defaultTenantID, bootstrapKey string, validator KeyValidat
 		ValidateKey:      validator,
 		Limiter:          NewSlidingWindowLimiter(time.Minute),
 	}
+}
+
+// WithSessionSecret enables HMAC-SHA256 signed HttpOnly console session cookies.
+func (a *Authenticator) WithSessionSecret(secret string) *Authenticator {
+	a.SessionSecret = []byte(secret)
+	return a
+}
+
+// SignSession creates a signed token: base64url(tenantID|role|keyID|expUnix).hex(hmac).
+func (a *Authenticator) SignSession(p Principal, ttl time.Duration) string {
+	if len(a.SessionSecret) == 0 {
+		return ""
+	}
+	if ttl <= 0 {
+		ttl = 12 * time.Hour
+	}
+	exp := time.Now().UTC().Add(ttl).Unix()
+	raw := fmt.Sprintf("%s|%s|%s|%d", p.TenantID, p.Role, p.KeyID, exp)
+	payload := base64.RawURLEncoding.EncodeToString([]byte(raw))
+	mac := hmac.New(sha256.New, a.SessionSecret)
+	mac.Write([]byte(payload))
+	return payload + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+// VerifySession validates a signed session cookie token.
+func (a *Authenticator) VerifySession(token string) (Principal, bool) {
+	if len(a.SessionSecret) == 0 || token == "" {
+		return Principal{}, false
+	}
+	parts := strings.Split(token, ".")
+	if len(parts) != 2 {
+		return Principal{}, false
+	}
+	mac := hmac.New(sha256.New, a.SessionSecret)
+	mac.Write([]byte(parts[0]))
+	expected := hex.EncodeToString(mac.Sum(nil))
+	if !ConstantTimeEqual(parts[1], expected) {
+		return Principal{}, false
+	}
+	dec, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return Principal{}, false
+	}
+	fields := strings.Split(string(dec), "|")
+	if len(fields) != 4 {
+		return Principal{}, false
+	}
+	exp, err := strconv.ParseInt(fields[3], 10, 64)
+	if err != nil || time.Now().UTC().Unix() > exp {
+		return Principal{}, false
+	}
+	return Principal{
+		TenantID: fields[0],
+		Subject:  "console-cookie",
+		Role:     Role(fields[1]),
+		KeyID:    fields[2],
+	}, true
 }
 
 // ExtractBearer returns the bearer token from Authorization or x-api-key header.
@@ -125,23 +198,27 @@ func ExtractBearer(r *http.Request) string {
 func (a *Authenticator) AuthenticateRequest(r *http.Request, requireKey bool) (Principal, int, string) {
 	rawKey := ExtractBearer(r)
 	if rawKey == "" {
+		// Check HMAC-signed HttpOnly session cookie (used by staging/prod console UI & report downloads)
+		if c, err := r.Cookie(SessionCookieName); err == nil && c.Value != "" {
+			if p, ok := a.VerifySession(c.Value); ok {
+				if !a.Limiter.Allow("sess:"+p.KeyID, 600) {
+					return Principal{}, http.StatusTooManyRequests, "rate limit exceeded"
+				}
+				return p, 0, ""
+			}
+		}
 		if requireKey {
 			return Principal{}, http.StatusUnauthorized, "missing API key"
 		}
-		// Console / OIDC session fallback for local embedded UI
-		role := Role(strings.ToLower(strings.TrimSpace(r.Header.Get("X-Rakshak-Role"))))
-		switch role {
-		case RoleOwner, RoleDPO, RoleEngineer, RoleAuditor:
-		default:
-			role = RoleOwner
-		}
+		// Console session fallback ONLY when requireKey is false (local dev_embedded).
+		// Never trust client-supplied role headers (X-Rakshak-Role) to prevent RBAC spoofing.
 		if !a.Limiter.Allow("ip:"+clientIP(r), 600) {
 			return Principal{}, http.StatusTooManyRequests, "rate limit exceeded"
 		}
 		return Principal{
 			TenantID: a.DefaultTenantID,
 			Subject:  "console-session",
-			Role:     role,
+			Role:     RoleOwner,
 			KeyID:    "session",
 		}, 0, ""
 	}
@@ -187,9 +264,10 @@ func RequireRoles(role Role, allowed ...Role) bool {
 }
 
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		return strings.TrimSpace(parts[0])
+	// Do not trust raw X-Forwarded-For headers for rate-limiting (trivial spoofing bypass).
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
 	}
 	return r.RemoteAddr
 }

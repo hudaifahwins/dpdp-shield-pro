@@ -18,22 +18,80 @@ import (
 	"github.com/rakshak-ai/rakshak-dpdp/internal/db"
 )
 
-// IsSafeWebhookURL blocks SSRF targets (cloud metadata 169.254.169.254, loopback, non-HTTP(S)).
+func isBlockedIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified()
+}
+
+// IsSafeWebhookURL blocks SSRF targets (cloud metadata 169.254.169.254, RFC1918 private networks, loopback, non-HTTP(S)).
 func IsSafeWebhookURL(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
 		return false
 	}
 	host := strings.ToLower(u.Hostname())
-	if host == "localhost" || host == "metadata.google.internal" || strings.HasSuffix(host, ".local") {
+	if host == "localhost" || host == "metadata.google.internal" || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
 		return false
 	}
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		if isBlockedIP(ip) {
 			return false
 		}
 	}
 	return true
+}
+
+func safeWebhookClient() *http.Client {
+	dialer := &net.Dialer{Timeout: 3 * time.Second}
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+			if err != nil || len(ips) == 0 {
+				return nil, errors.New("webhook DNS resolution failed")
+			}
+			for _, ip := range ips {
+				if isBlockedIP(ip.IP) {
+					return nil, fmt.Errorf("SSRF blocked: %s resolves to restricted IP %s", host, ip.IP.String())
+				}
+			}
+			return dialer.DialContext(ctx, network, net.JoinHostPort(ips[0].IP.String(), port))
+		},
+	}
+	return &http.Client{
+		Timeout:   3 * time.Second,
+		Transport: tr,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return errors.New("webhook redirects disabled to prevent SSRF")
+		},
+	}
+}
+
+// SendSignedWebhook performs an SSRF-safe, HMAC-SHA256 signed POST to webhookURL.
+func SendSignedWebhook(ctx context.Context, webhookURL string, secret []byte, payload []byte) (string, int, error) {
+	if !IsSafeWebhookURL(webhookURL) {
+		return "BLOCKED (SSRF policy)", 0, errors.New("unsafe webhook URL blocked by SSRF policy")
+	}
+	sig := SignWebhookPayload(secret, payload)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(payload))
+	if err != nil {
+		return "INVALID_URL", 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Rakshak-Signature", sig)
+
+	resp, err := safeWebhookClient().Do(req)
+	if err != nil {
+		return "UNREACHABLE (" + err.Error() + ")", 0, err
+	}
+	_ = resp.Body.Close()
+	return fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode)), resp.StatusCode, nil
 }
 
 // SignWebhookPayload computes X-Rakshak-Signature: sha256=<hex> over payload bytes.
@@ -63,35 +121,21 @@ func DispatchProcessorWebhooks(ctx context.Context, store *db.Store, secret []by
 		"timestamp":    time.Now().UTC().Format(time.RFC3339),
 	}
 	payload, _ := json.Marshal(payloadMap)
-	sig := SignWebhookPayload(secret, payload)
-
-	client := &http.Client{
-		Timeout: 3 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			return errors.New("webhook redirects disabled to prevent SSRF")
-		},
-	}
 	for _, p := range procs {
 		if !p.Active || !IsSafeWebhookURL(p.WebhookURL) {
 			continue
 		}
 		proc := p
 		go func() {
-			status := "200 OK (simulated)"
+			status := "UNREACHABLE"
 			backoffs := []time.Duration{100 * time.Millisecond, 300 * time.Millisecond}
 			for attempt := 0; attempt <= len(backoffs); attempt++ {
-				req, _ := http.NewRequest(http.MethodPost, proc.WebhookURL, bytes.NewReader(payload))
-				req.Header.Set("Content-Type", "application/json")
-				req.Header.Set("X-Rakshak-Signature", sig)
-				resp, err := client.Do(req)
-				if err == nil {
-					_ = resp.Body.Close()
-					status = fmt.Sprintf("%d %s", resp.StatusCode, http.StatusText(resp.StatusCode))
-					if resp.StatusCode < 500 {
-						break
-					}
-				} else {
-					status = "UNREACHABLE (" + err.Error() + ")"
+				ctxPing, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+				st, code, err := SendSignedWebhook(ctxPing, proc.WebhookURL, secret, payload)
+				cancel()
+				status = st
+				if err == nil && code < 500 {
+					break
 				}
 				if attempt < len(backoffs) {
 					time.Sleep(backoffs[attempt])

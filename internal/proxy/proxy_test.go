@@ -76,3 +76,27 @@ func TestToolCallJSONPreservation(t *testing.T) {
 		t.Fatalf("unexpected rehydrated tool-call values: %+v", decoded)
 	}
 }
+
+func TestSSEPayloadHoldBackSplitPII(t *testing.T) {
+	sf := NewStreamFilter(DefaultHoldBackBytes, false, nil, nil)
+	chunks := []string{
+		`{"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Customer PAN: ABCPD"}}]}`,
+		`{"object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"1234F is verified."}}]}`,
+	}
+	var assembled strings.Builder
+	for _, c := range chunks {
+		if out, emit := filterSSEPayload(sf, c); emit {
+			assembled.WriteString(out)
+		}
+	}
+	if flushed := sf.Flush(); flushed != "" {
+		assembled.WriteString(flushed)
+	}
+	res := assembled.String()
+	if strings.Contains(res, "ABCPD1234F") {
+		t.Fatalf("split PAN leaked across SSE chunks: %s", res)
+	}
+	if !strings.Contains(res, "[REDACTED_IN_PAN]") {
+		t.Fatalf("expected redacted PAN token in SSE stream output, got: %s", res)
+	}
+}

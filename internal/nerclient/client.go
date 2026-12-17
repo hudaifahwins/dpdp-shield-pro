@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -17,8 +18,9 @@ import (
 // Client communicates with the optional Python 3.12 ONNX NER & PDF Redaction sidecar
 // over localhost HTTP or Unix Domain Socket.
 type Client struct {
-	baseURL string
-	http    *http.Client
+	baseURL        string
+	internalSecret string
+	http           *http.Client
 }
 
 type detectReq struct {
@@ -47,7 +49,8 @@ func New(endpoint string, timeout time.Duration) *Client {
 		base = "http://unix"
 	}
 	return &Client{
-		baseURL: base,
+		baseURL:        base,
+		internalSecret: strings.TrimSpace(os.Getenv("RAKSHAK_SIDECAR_SECRET")),
 		http: &http.Client{
 			Transport: tr,
 			Timeout:   timeout,
@@ -66,6 +69,9 @@ func (c *Client) Detect(ctx context.Context, text string) ([]detector.Span, bool
 		return nil, false, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if c.internalSecret != "" {
+		req.Header.Set("X-Rakshak-Internal-Key", c.internalSecret)
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return nil, false, err
@@ -95,6 +101,9 @@ func (c *Client) ForwardRaw(ctx context.Context, path, contentType string, body 
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
+	}
+	if c.internalSecret != "" {
+		req.Header.Set("X-Rakshak-Internal-Key", c.internalSecret)
 	}
 	return c.http.Do(req)
 }

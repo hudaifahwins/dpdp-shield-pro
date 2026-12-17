@@ -281,10 +281,21 @@ func (h *Handler) TestPingProcessor(w http.ResponseWriter, r *http.Request, p au
 	}
 	for _, proc := range procs {
 		if proc.ID == id {
+			payload, _ := json.Marshal(map[string]any{
+				"event":     "RAKSHAK_TEST_PING",
+				"tenant_id": p.TenantID,
+				"processor": proc.Name,
+				"timestamp": time.Now().UTC().Format(time.RFC3339),
+			})
+			status, _, err := SendSignedWebhook(r.Context(), proc.WebhookURL, []byte(h.Cfg.HMACSecret), payload)
 			now := time.Now().UTC()
-			proc.LastPingStatus = "200 OK (HMAC-SHA256 verified)"
+			proc.LastPingStatus = status
 			proc.LastPingAt = &now
 			_ = h.Store.UpsertProcessor(r.Context(), proc)
+			if err != nil && !IsSafeWebhookURL(proc.WebhookURL) {
+				writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error(), "processor": proc})
+				return
+			}
 			writeJSON(w, http.StatusOK, proc)
 			return
 		}

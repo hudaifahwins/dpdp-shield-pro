@@ -26,6 +26,8 @@ services:
     build:
       context: ../ml-sidecar
       dockerfile: Dockerfile
+    environment:
+      RAKSHAK_SIDECAR_SECRET: ${RAKSHAK_SIDECAR_SECRET:-rakshak-internal-sidecar-secret-replace-in-prod}
     read_only: true
     cap_drop:
       - ALL
@@ -57,6 +59,7 @@ services:
       RAKSHAK_DATABASE_URL: postgres://rakshak:${POSTGRES_PASSWORD:-rakshak_dev_pg_pass_2026}@postgres:5432/rakshak?sslmode=disable
       RAKSHAK_REDIS_URL: redis://valkey:6379/0
       RAKSHAK_NER_URL: http://ml-sidecar:8090
+      RAKSHAK_SIDECAR_SECRET: ${RAKSHAK_SIDECAR_SECRET:-rakshak-internal-sidecar-secret-replace-in-prod}
       RAKSHAK_MASTER_KEK_HEX: ${RAKSHAK_MASTER_KEK_HEX:-a7f3c91d4e8b206f5c1a9d3e7b4f8201c6d9e2a4b7f0135892a4c6e8d0f1b3a5}
       RAKSHAK_HMAC_SECRET: ${RAKSHAK_HMAC_SECRET:-rakshak-staging-hmac-secret-replace-in-prod-2026}
       RAKSHAK_SESSION_SECRET: ${RAKSHAK_SESSION_SECRET:-rakshak-staging-session-secret-replace-in-prod-2026}

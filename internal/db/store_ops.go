@@ -233,24 +233,56 @@ func defaultNBFCTranslations() map[string]NoticeTranslation {
 	}
 }
 
+func roleFromScopes(scopes []string) string {
+	for _, sc := range scopes {
+		if len(sc) > 5 && sc[:5] == "role:" {
+			return sc[5:]
+		}
+	}
+	return "engineer"
+}
+
+func (s *Store) Ping(ctx context.Context) error {
+	if s.isPG {
+		return s.pg.Ping(ctx)
+	}
+	return s.sqlite.PingContext(ctx)
+}
+
 func (s *Store) LookupAPIKey(keyHash string) (string, string, int, bool) {
 	var tenantID string
 	var rpm int
 	if s.isPG {
-		err := s.pg.QueryRow(context.Background(), `SELECT tenant_id, rate_limit_rpm FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL`, keyHash).Scan(&tenantID, &rpm)
+		var sb []byte
+		err := s.pg.QueryRow(context.Background(), `SELECT tenant_id, scopes, rate_limit_rpm FROM api_keys WHERE key_hash=$1 AND revoked_at IS NULL`, keyHash).Scan(&tenantID, &sb, &rpm)
 		if err != nil {
 			return "", "", 0, false
 		}
-		return tenantID, "engineer", rpm, true
+		var scopes []string
+		_ = json.Unmarshal(sb, &scopes)
+		return tenantID, roleFromScopes(scopes), rpm, true
 	}
-	err := s.sqlite.QueryRow(`SELECT tenant_id, rate_limit_rpm FROM api_keys WHERE key_hash=? AND revoked_at IS NULL`, keyHash).Scan(&tenantID, &rpm)
+	var sb string
+	err := s.sqlite.QueryRow(`SELECT tenant_id, scopes, rate_limit_rpm FROM api_keys WHERE key_hash=? AND revoked_at IS NULL`, keyHash).Scan(&tenantID, &sb, &rpm)
 	if err != nil {
 		return "", "", 0, false
 	}
-	return tenantID, "engineer", rpm, true
+	var scopes []string
+	_ = json.Unmarshal([]byte(sb), &scopes)
+	return tenantID, roleFromScopes(scopes), rpm, true
 }
 
 func (s *Store) CreateAPIKey(ctx context.Context, tenantID, name, rawKey string, rpm int) (APIKey, error) {
+	return s.CreateScopedAPIKey(ctx, tenantID, name, rawKey, "engineer", rpm)
+}
+
+func (s *Store) CreateScopedAPIKey(ctx context.Context, tenantID, name, rawKey, role string, rpm int) (APIKey, error) {
+	if role == "" {
+		role = "engineer"
+	}
+	if rpm <= 0 {
+		rpm = 600
+	}
 	sum := sha256.Sum256([]byte(rawKey))
 	kh := hex.EncodeToString(sum[:])
 	prefix := rawKey
@@ -259,7 +291,7 @@ func (s *Store) CreateAPIKey(ctx context.Context, tenantID, name, rawKey string,
 	}
 	k := APIKey{
 		ID: uuid.NewString(), TenantID: tenantID, Name: name, KeyPrefix: prefix,
-		KeyHash: kh, Scopes: []string{"proxy:write", "compliance:read"}, RateLimitRPM: rpm, CreatedAt: time.Now().UTC(),
+		KeyHash: kh, Scopes: []string{"role:" + role, "proxy:write", "compliance:read"}, RateLimitRPM: rpm, CreatedAt: time.Now().UTC(),
 	}
 	sc, _ := json.Marshal(k.Scopes)
 	if s.isPG {
@@ -270,6 +302,68 @@ func (s *Store) CreateAPIKey(ctx context.Context, tenantID, name, rawKey string,
 	_, err := s.sqlite.ExecContext(ctx, `INSERT INTO api_keys (id,tenant_id,name,key_prefix,key_hash,scopes,rate_limit_rpm,created_at) VALUES (?,?,?,?,?,?,?,?)`,
 		k.ID, k.TenantID, k.Name, k.KeyPrefix, k.KeyHash, string(sc), k.RateLimitRPM, k.CreatedAt.Format(time.RFC3339Nano))
 	return k, err
+}
+
+func (s *Store) ListAPIKeys(ctx context.Context, tenantID string) ([]APIKey, error) {
+	out := make([]APIKey, 0)
+	if s.isPG {
+		rows, err := s.pg.Query(ctx, `SELECT id,tenant_id,name,key_prefix,scopes,rate_limit_rpm,revoked_at,created_at FROM api_keys WHERE tenant_id=$1 ORDER BY created_at DESC`, tenantID)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var k APIKey
+			var sb []byte
+			if err := rows.Scan(&k.ID, &k.TenantID, &k.Name, &k.KeyPrefix, &sb, &k.RateLimitRPM, &k.RevokedAt, &k.CreatedAt); err != nil {
+				return nil, err
+			}
+			_ = json.Unmarshal(sb, &k.Scopes)
+			out = append(out, k)
+		}
+		return out, nil
+	}
+	rows, err := s.sqlite.QueryContext(ctx, `SELECT id,tenant_id,name,key_prefix,scopes,rate_limit_rpm,revoked_at,created_at FROM api_keys WHERE tenant_id=? ORDER BY created_at DESC`, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var k APIKey
+		var sb, ts string
+		var rev sql.NullString
+		if err := rows.Scan(&k.ID, &k.TenantID, &k.Name, &k.KeyPrefix, &sb, &k.RateLimitRPM, &rev, &ts); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(sb), &k.Scopes)
+		k.CreatedAt, _ = time.Parse(time.RFC3339Nano, ts)
+		if rev.Valid && rev.String != "" {
+			if t, err := time.Parse(time.RFC3339Nano, rev.String); err == nil {
+				k.RevokedAt = &t
+			}
+		}
+		out = append(out, k)
+	}
+	return out, nil
+}
+
+func (s *Store) RevokeAPIKey(ctx context.Context, tenantID, id string) error {
+	now := time.Now().UTC()
+	if s.isPG {
+		_, err := s.pg.Exec(ctx, `UPDATE api_keys SET revoked_at=$1 WHERE tenant_id=$2 AND id=$3`, now, tenantID, id)
+		return err
+	}
+	_, err := s.sqlite.ExecContext(ctx, `UPDATE api_keys SET revoked_at=? WHERE tenant_id=? AND id=?`, now.Format(time.RFC3339Nano), tenantID, id)
+	return err
+}
+
+func (s *Store) DeleteProcessor(ctx context.Context, tenantID, id string) error {
+	if s.isPG {
+		_, err := s.pg.Exec(ctx, `DELETE FROM downstream_processors WHERE tenant_id=$1 AND id=$2`, tenantID, id)
+		return err
+	}
+	_, err := s.sqlite.ExecContext(ctx, `DELETE FROM downstream_processors WHERE tenant_id=? AND id=?`, tenantID, id)
+	return err
 }
 
 func (s *Store) ListPolicies(ctx context.Context, tenantID string) ([]ProxyPolicy, error) {
