@@ -17,17 +17,17 @@ const TEAMS = [
 const HERO_PRESETS = [
   {
     id: "nbfc",
-    label: "NBFC KYC",
+    label: "NBFC_KYC",
     prompt: "Evaluate Rs 8.5L loan for Ramesh Kumar, PAN ABCPD1234F, Aadhaar 4991 1866 5246, mobile +91 9876543210.",
   },
   {
     id: "abha",
-    label: "LAB ABHA",
+    label: "LAB_ABHA",
     prompt: "Summarize HbA1c 7.4% for ABHA 12-3456-7890-1234 (priya.n@abdm), send report to priya.nair@labs.in.",
   },
   {
     id: "secrets",
-    label: "DEV SECRETS",
+    label: "DEV_SECRETS",
     prompt: "Debug prod timeout on postgres://admin:Sup3rS3cret!@10.0.4.12:5432/core using key sk-proj-9a8b7c6d5e4f3a2b1c0d9e8f7a6b.",
   },
 ];
@@ -72,7 +72,6 @@ export function Overview() {
   const [selectedLogId, setSelectedLogId] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  // Live Interactive Hero Relay State
   const [presetId, setPresetId] = useState(HERO_PRESETS[0].id);
   const [prompt, setPrompt] = useState(HERO_PRESETS[0].prompt);
   const [rehydrate, setRehydrate] = useState(false);
@@ -133,7 +132,7 @@ export function Overview() {
       });
       loadTelemetry();
     } catch {
-      // keep previous relay result on network blip
+      // keep previous relay result
     } finally {
       setRelayBusy(false);
     }
@@ -149,69 +148,95 @@ export function Overview() {
 
   return (
     <div>
-      {/* 1. Magazine Bold 12-Col Asymmetric Live Hero */}
-      <section className="mx-auto max-w-[1240px] px-5 pt-10 pb-14 lg:pt-14 lg:pb-16">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-6 space-y-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-primary">
-                EXCLUSIVE · DPDP RULES 2025 · 13 MAY 2027
-              </span>
-              <span className="-rotate-2 inline-block border-2 border-border bg-primary px-2 py-0.5 font-mono text-[11px] font-bold uppercase text-primary-foreground shadow-[2px_2px_0_var(--border)]">
-                LIVE VPC PROXY
-              </span>
+      {/* 1. Tactical Cyber Command Hero */}
+      <section className="mx-auto max-w-[1280px] px-5 pt-10 pb-14 lg:pt-14 lg:pb-16">
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-start">
+          {/* Left 5 cols: Sharp Positioning & Live Enforcement Clock */}
+          <div className="lg:col-span-5 space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-verified-soft px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary live-dot" />
+              INDIA DPDP RULES 2025 · ZERO-EGRESS SIDECAR
             </div>
 
-            <h1 className="font-display text-[54px] leading-[1.1] text-foreground sm:text-[72px] lg:text-[82px]">
-              SHIP AI WITHOUT <span className="hl-yellow">LEAKING PII.</span>
+            <h1 className="font-display text-[44px] leading-[1.03] text-foreground sm:text-[56px]">
+              Ship AI Without{" "}
+              <span className="text-primary">Leaking Indian PII.</span>
             </h1>
 
-            <p className="max-w-[52ch] text-[17px] leading-[1.55] text-muted-foreground">
-              1-line self-hosted Go reverse proxy that strips Aadhaar, PAN, ABHA, UPI &amp; 35+ secrets before OpenAI, Claude, or Gemini — then re-hydrates safely inside your VPC.
+            <p className="text-[15.5px] leading-[1.6] text-muted-foreground">
+              Self-hosted Go reverse proxy that deterministically strips Aadhaar, PAN, ABHA, UPI &amp; 35+ API secrets in{" "}
+              <span className="font-mono text-foreground font-semibold">~1.1 ms</span> before OpenAI, Claude, or Gemini — then re-hydrates responses inside your VPC.
             </p>
 
-            {/* Live Countdown Ticker */}
-            <div className="inline-flex flex-wrap items-center gap-3 border-[3px] border-border bg-card px-4 py-2.5 shadow-[4px_4px_0_var(--border)]">
-              <span className="font-mono text-[11px] font-bold uppercase text-primary">ENFORCEMENT CLOCK:</span>
-              <span className="font-mono text-sm font-bold text-foreground tabular-nums">
-                {countdown.d}D : {String(countdown.h).padStart(2, "0")}H : {String(countdown.m).padStart(2, "0")}M : {String(countdown.s).padStart(2, "0")}S
-              </span>
+            {/* Tactical Enforcement Countdown Box */}
+            <div className="rounded-[10px] border border-border bg-card p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                  STATUTORY ENFORCEMENT · 13 MAY 2027
+                </div>
+                <div className="mt-1 font-mono text-lg font-bold tracking-[0.04em] text-primary tabular-nums">
+                  {countdown.d}D : {String(countdown.h).padStart(2, "0")}H : {String(countdown.m).padStart(2, "0")}M : {String(countdown.s).padStart(2, "0")}S
+                </div>
+              </div>
+              <Badge variant="danger">UP TO ₹250 CR</Badge>
             </div>
 
-            <div className="flex flex-wrap items-center gap-5 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link to="/scanner">
-                <Button onClick={() => playMicroClick(760)}>RUN FREE PII LEAK AUDIT</Button>
+                <Button onClick={() => playMicroClick(760)}>
+                  RUN PII LEAK AUDIT →
+                </Button>
               </Link>
-              <a
-                href="/api/v1/reports/evidence-pack"
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-foreground underline decoration-primary decoration-[3px] underline-offset-4 hover:bg-secondary hover:text-secondary-foreground px-1 py-0.5"
-              >
-                BANK EVIDENCE PACK →
+              <a href="/api/v1/reports/evidence-pack" target="_blank" rel="noreferrer">
+                <Button variant="outline">BANK EVIDENCE PACK</Button>
               </a>
             </div>
 
-            <div className="pt-1 font-mono text-xs font-bold uppercase tracking-[0.04em] text-foreground tabular-nums">
-              PROOF // {stats ? `${stats.avg_proxy_latency_ms.toFixed(2)} MS AVG PROXY` : "1.11 MS AVG PROXY"} · {stats?.total_pii_entities_masked ?? 45} ENTITIES MASKED · ⌘K COMMAND PALETTE
+            <div className="grid grid-cols-3 gap-3 pt-2 border-t border-border">
+              <div>
+                <div className="font-mono text-lg font-bold text-foreground tabular-nums">
+                  {stats ? `${stats.avg_proxy_latency_ms.toFixed(2)}ms` : "1.11ms"}
+                </div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">AVG LATENCY</div>
+              </div>
+              <div>
+                <div className="font-mono text-lg font-bold text-primary tabular-nums">
+                  {stats?.total_pii_entities_masked ?? 45}
+                </div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">PII MASKED</div>
+              </div>
+              <div>
+                <div className="font-mono text-lg font-bold text-foreground tabular-nums">
+                  {stats?.ledger_chain_valid === false ? "ALERT" : "100%"}
+                </div>
+                <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">HMAC CHAIN</div>
+              </div>
             </div>
           </div>
 
-          {/* 6-Col LIVE INTERACTIVE VPC RELAY WORKBENCH */}
-          <div className="lg:col-span-6">
-            <figure className="panel-surface p-0">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-[3px] border-border bg-foreground px-4 py-2.5 text-background">
-                <span className="font-mono text-xs font-bold uppercase tracking-[0.06em]">
-                  LIVE INTERCEPTOR · /V1/CHAT/COMPLETIONS
-                </span>
+          {/* Right 7 cols: Tactical Live Terminal Interceptor */}
+          <div className="lg:col-span-7">
+            <figure className="panel-surface terminal-glow overflow-hidden p-0">
+              {/* Terminal Chrome Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-recessed px-4 py-2.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-full bg-danger/80" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-warning/80" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-primary/80" />
+                  </div>
+                  <span className="font-mono text-[11px] font-semibold tracking-[0.06em] text-muted-foreground">
+                    POST /v1/chat/completions
+                  </span>
+                </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="warning">{relayResult.proxyMs} MS</Badge>
                   <Badge variant="verified">ZERO LEAK</Badge>
                 </div>
               </div>
 
-              {/* Scenario Switcher */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-[3px] border-border bg-muted px-3 py-2">
+              {/* Scenario Preset Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-4 py-2">
                 <div className="flex flex-wrap gap-1.5">
                   {HERO_PRESETS.map((p) => (
                     <button
@@ -223,10 +248,10 @@ export function Overview() {
                         setPrompt(p.prompt);
                         void runLiveRelay(p.prompt, rehydrate);
                       }}
-                      className={`px-2.5 py-1 font-mono text-[11px] font-bold uppercase border-2 border-border cursor-pointer transition-colors ${
+                      className={`rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.05em] cursor-pointer transition-colors ${
                         presetId === p.id
-                          ? "bg-foreground text-background"
-                          : "bg-card text-foreground hover:bg-secondary hover:text-secondary-foreground"
+                          ? "border-primary/50 bg-verified-soft text-primary"
+                          : "border-border bg-surface-recessed text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       {p.label}
@@ -242,28 +267,30 @@ export function Overview() {
                     setRehydrate(next);
                     void runLiveRelay(prompt, next);
                   }}
-                  className={`px-2.5 py-1 font-mono text-[11px] font-bold uppercase border-2 border-border cursor-pointer ${
-                    rehydrate ? "bg-verified text-white" : "bg-card text-foreground"
+                  className={`rounded-[5px] border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase cursor-pointer transition-colors ${
+                    rehydrate
+                      ? "border-primary/50 bg-primary text-primary-foreground"
+                      : "border-border bg-surface-recessed text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   RE-HYDRATE: {rehydrate ? "ON" : "OFF"}
                 </button>
               </div>
 
-              <div className="p-4 space-y-3 bg-card">
-                {/* 01 Inbound Editable Prompt */}
-                <div className="border-[3px] border-border bg-muted p-3">
-                  <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase">
-                    <span>01 · INBOUND PROMPT (EDITABLE)</span>
-                    <span className="text-primary">RAW PII</span>
+              <div className="p-4 space-y-3.5">
+                {/* 01 Inbound Editable Payload */}
+                <div className="rounded-[8px] border border-danger/25 bg-surface-recessed p-3.5">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em]">
+                    <span className="text-muted-foreground">01 // INBOUND APP PAYLOAD</span>
+                    <span className="text-danger">● RAW PII DETECTED</span>
                   </div>
                   <textarea
                     rows={2}
                     value={prompt}
                     onChange={(e) => setPrompt(e.target.value)}
-                    className="mt-1.5 w-full resize-none bg-card border-2 border-border p-2 font-mono text-[12.5px] text-foreground focus:outline-none focus:border-primary"
+                    className="mt-2 w-full resize-none rounded-[6px] border border-border bg-background/80 p-2.5 font-mono text-[12.5px] leading-[1.55] text-foreground focus:outline-none focus:border-primary"
                   />
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
                       {relayResult.masked.length === 0 ? (
                         <span className="font-mono text-[11px] text-muted-foreground">No PII detected</span>
@@ -281,41 +308,46 @@ export function Overview() {
                         void runLiveRelay(prompt, rehydrate);
                       }}
                     >
-                      {relayBusy ? "MASKING..." : "INTERCEPT LIVE →"}
+                      {relayBusy ? "MASKING..." : "INTERCEPT →"}
                     </Button>
                   </div>
                 </div>
 
-                {/* 02 Upstream Tokenized Output */}
-                <div className="border-[3px] border-border bg-card p-3 shadow-[4px_4px_0_var(--border)]">
-                  <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase">
-                    <span>02 · UPSTREAM LLM SEES</span>
+                {/* 02 Sanitized Upstream Output */}
+                <div className="rounded-[8px] border border-primary/30 bg-surface-recessed p-3.5">
+                  <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em]">
+                    <span className="text-muted-foreground">02 // UPSTREAM LLM SEES</span>
                     <button
                       type="button"
                       onClick={() => {
                         void navigator.clipboard.writeText(relayResult.sanitized);
                         toast.success("Copied tokenized payload");
                       }}
-                      className="text-verified underline cursor-pointer"
+                      className="text-primary hover:underline cursor-pointer"
                     >
-                      TOKENIZED · COPY
+                      ✓ TOKENIZED · COPY
                     </button>
                   </div>
-                  <p className="mt-1 font-mono text-[12.5px] text-foreground break-words">
+                  <p className="mt-2 font-mono text-[12.5px] leading-[1.6] text-primary/95 break-words">
                     {relayResult.sanitized}
                   </p>
                 </div>
 
                 {rehydrate && relayResult.reply && (
-                  <div className="border-[3px] border-border bg-secondary text-secondary-foreground p-3">
-                    <div className="font-mono text-[11px] font-bold uppercase">03 · AUTO-REHYDRATED RESPONSE TO YOUR APP</div>
-                    <p className="mt-1 font-mono text-[12px] break-words">{relayResult.reply}</p>
+                  <div className="rounded-[8px] border border-border bg-muted/60 p-3">
+                    <div className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-foreground">
+                      03 // AUTO-REHYDRATED RESPONSE TO YOUR APP
+                    </div>
+                    <p className="mt-1.5 font-mono text-[12px] text-muted-foreground break-words">
+                      {relayResult.reply}
+                    </p>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between border-t-[3px] border-border pt-2.5 font-mono text-[11px] font-bold uppercase tabular-nums">
-                  <span>HMAC CHAIN: {stats?.ledger_chain_valid === false ? "ALERT" : "VERIFIED"}</span>
-                  <span>AES-256-GCM VAULT · ACTIVE</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 font-mono text-[10.5px] uppercase tracking-[0.06em] text-muted-foreground tabular-nums">
+                  <span>VAULT: AES-256-GCM (HSETNX)</span>
+                  <span>STREAM: SSE HOLD-BACK ARMED</span>
+                  <span className="text-primary">⌘K COMMAND PALETTE</span>
                 </div>
               </div>
             </figure>
@@ -323,40 +355,40 @@ export function Overview() {
         </div>
       </section>
 
-      {/* 12px Hot Red Section Divider + Marquee Ticker */}
-      <div className="h-3 w-full bg-primary border-y-[3px] border-border" />
-      <section className="overflow-hidden border-b-[3px] border-border bg-secondary text-secondary-foreground py-3">
-        <div className="flex w-max animate-spline-ticker hover:[animation-play-state:paused] gap-10 px-6 font-display text-xl tracking-[0.04em]">
+      {/* Subtle Tactical Ticker */}
+      <section className="overflow-hidden border-y border-border bg-surface-recessed py-3">
+        <div className="flex w-max animate-spline-ticker hover:[animation-play-state:paused] gap-12 px-6 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {[...TEAMS, ...TEAMS].map((name, i) => (
-            <span key={`${name}-${i}`} className="whitespace-nowrap">
-              ★ {name}
+            <span key={`${name}-${i}`} className="whitespace-nowrap flex items-center gap-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary/70" />
+              {name}
             </span>
           ))}
         </div>
       </section>
 
-      {/* 3. Product Evidence Workspace + Live Latency Sparkline */}
-      <section id="workspace-evidence" className="mx-auto max-w-[1240px] px-5 py-14 lg:py-16">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b-[3px] border-border pb-5">
+      {/* 2. Live Egress Inspector & Latency Telemetry */}
+      <section id="workspace-evidence" className="mx-auto max-w-[1280px] px-5 py-14">
+        <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-primary">
-              LIVE WORKSPACE // EGRESS INSPECTOR &amp; TELEMETRY
+            <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+              &gt;_ LIVE TELEMETRY // EGRESS INSPECTOR
             </div>
-            <h2 className="mt-2 font-display text-[36px] leading-[1.12] text-foreground sm:text-[44px]">
-              ONE CLEAR <span className="hl-yellow">RELEASE NARRATIVE.</span>
+            <h2 className="mt-1.5 font-display text-3xl text-foreground sm:text-4xl">
+              Real-Time Proxy Traces &amp; Latency Gate
             </h2>
           </div>
           <Link to="/proxy">
-            <Button variant="outline" size="sm">OPEN PROXY CONSOLE</Button>
+            <Button variant="outline" size="sm">OPEN PROXY CONSOLE →</Button>
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="panel-surface lg:col-span-5">
-            <div className="border-b-[3px] border-border bg-foreground px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-[0.06em] text-background">
-              RECENT PROXY TRACES
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <div className="panel-surface overflow-hidden lg:col-span-5">
+            <div className="border-b border-border bg-surface-recessed px-4 py-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              RECENT INTERCEPTIONS
             </div>
-            <div className="divide-y-[3px] divide-border">
+            <div className="divide-y divide-border-subtle">
               {logs.map((log) => {
                 const selected = activeLog?.id === log.id;
                 return (
@@ -367,19 +399,19 @@ export function Overview() {
                       playMicroClick(640);
                       setSelectedLogId(log.id);
                     }}
-                    className={`flex w-full items-center justify-between px-4 py-3.5 text-left cursor-pointer transition-colors ${
+                    className={`flex w-full items-center justify-between px-4 py-3 text-left cursor-pointer transition-colors ${
                       selected
-                        ? "bg-secondary text-secondary-foreground"
-                        : "bg-card text-foreground hover:bg-muted"
+                        ? "bg-verified-soft text-foreground border-l-2 border-l-primary"
+                        : "bg-card text-muted-foreground hover:bg-muted/50 hover:text-foreground"
                     }`}
                   >
                     <div className="min-w-0 pr-3">
-                      <div className="font-mono text-xs font-bold truncate">{log.route}</div>
-                      <div className="mt-0.5 font-mono text-[11px] opacity-75">
+                      <div className="font-mono text-xs font-semibold text-foreground truncate">{log.route}</div>
+                      <div className="mt-0.5 font-mono text-[10.5px] text-muted-foreground">
                         {log.provider.toUpperCase()} · {log.model}
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-xs font-bold tabular-nums">
+                    <span className="shrink-0 font-mono text-xs font-bold text-primary tabular-nums">
                       {log.proxy_latency_ms.toFixed(2)}ms
                     </span>
                   </button>
@@ -388,25 +420,24 @@ export function Overview() {
             </div>
           </div>
 
-          <div className="panel-surface lg:col-span-7 flex flex-col justify-between">
+          <div className="panel-surface overflow-hidden lg:col-span-7 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between border-b-[3px] border-border bg-muted px-5 py-3">
-                <span className="font-mono text-xs font-bold uppercase tracking-[0.06em] text-foreground">
+              <div className="flex items-center justify-between border-b border-border bg-surface-recessed px-5 py-2.5">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   SANITIZED PAYLOAD · {activeLog?.request_id ?? "LIVE"}
                 </span>
                 <Badge variant="primary">{activeLog?.action_taken ?? "TOKENIZE"}</Badge>
               </div>
               <div className="p-5 space-y-4">
-                <div className="border-[3px] border-border bg-muted p-4 font-mono text-[13px] leading-[1.6] text-foreground break-words">
+                <div className="rounded-[8px] border border-border bg-surface-recessed p-4 font-mono text-[12.5px] leading-[1.6] text-foreground break-words">
                   {activeLog?.sanitized_preview ?? "Evaluate loan eligibility for PAN [IN_PAN:tok_8f31a2] and Aadhaar [IN_AADHAAR:tok_c419b0]."}
                 </div>
 
-                {/* Live Magazine Bold Latency Bar Chart */}
                 {logs.length > 0 && (
-                  <div className="border-[3px] border-border bg-card p-3">
-                    <div className="flex items-center justify-between font-mono text-[11px] font-bold uppercase text-muted-foreground mb-2">
+                  <div className="rounded-[8px] border border-border bg-surface-recessed p-3.5">
+                    <div className="flex items-center justify-between font-mono text-[10.5px] font-semibold uppercase text-muted-foreground mb-2.5">
                       <span>LIVE PROXY LATENCY SPARKLINE (MS)</span>
-                      <span className="text-verified">GATE: &lt; 5.00 MS</span>
+                      <span className="text-primary">SLA GATE: &lt; 5.00 MS</span>
                     </div>
                     <div className="flex items-end gap-2 h-16">
                       {logs.map((l) => {
@@ -416,12 +447,12 @@ export function Overview() {
                           <div key={l.id} className="flex-1 flex flex-col items-center gap-1 h-full justify-end">
                             <div
                               style={{ height: `${pct}%` }}
-                              className={`w-full border-2 border-border transition-all duration-150 ${
-                                isSel ? "bg-primary" : "bg-secondary"
+                              className={`w-full rounded-t-[3px] transition-all duration-150 ${
+                                isSel ? "bg-primary shadow-[0_0_12px_rgba(0,255,148,0.4)]" : "bg-primary/30"
                               }`}
                               title={`${l.request_id}: ${l.proxy_latency_ms.toFixed(2)} ms`}
                             />
-                            <span className="font-mono text-[10px] font-bold tabular-nums text-muted-foreground">
+                            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
                               {l.proxy_latency_ms.toFixed(1)}
                             </span>
                           </div>
@@ -433,9 +464,9 @@ export function Overview() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between border-t-[3px] border-border bg-muted px-5 py-3 font-mono text-xs font-bold uppercase">
+            <div className="flex items-center justify-between border-t border-border bg-surface-recessed px-5 py-3 font-mono text-[11px] font-semibold uppercase text-muted-foreground">
               <span>PRINCIPAL: {activeLog?.principal_id ?? "BOR-409"}</span>
-              <Link to="/audit" className="text-primary underline decoration-[3px] underline-offset-4">
+              <Link to="/audit" className="text-primary hover:underline">
                 FULL LEDGER →
               </Link>
             </div>
@@ -443,40 +474,19 @@ export function Overview() {
         </div>
       </section>
 
-      {/* 4. Compact 3-Metric Proof Band */}
-      <section className="border-y-[3px] border-border bg-foreground text-background">
-        <div className="mx-auto max-w-[1240px] px-5 py-10">
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            <div className="border-l-[3px] border-primary pl-4">
-              <div className="font-display text-5xl tabular-nums">
-                {stats ? `${stats.avg_proxy_latency_ms.toFixed(2)} MS` : "1.11 MS"}
-              </div>
-              <div className="mt-1 font-mono text-xs uppercase tracking-[0.06em] opacity-80">Mean inline proxy latency</div>
-            </div>
-            <div className="border-l-[3px] border-secondary pl-4">
-              <div className="font-display text-5xl text-secondary tabular-nums">
-                {stats?.total_pii_entities_masked ?? 45}
-              </div>
-              <div className="mt-1 font-mono text-xs uppercase tracking-[0.06em] opacity-80">Indian PII entities masked</div>
-            </div>
-            <div className="border-l-[3px] border-verified pl-4">
-              <div className="font-display text-5xl tabular-nums">365 DAYS</div>
-              <div className="mt-1 font-mono text-xs uppercase tracking-[0.06em] opacity-80">Rule 8 retention &amp; 48h notice</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Real 5-Minute VPC Deploy CTA (Zero Fake Waitlist) */}
-      <section className="border-b-[3px] border-border bg-card">
-        <div className="mx-auto max-w-[1240px] px-5 py-14">
+      {/* 3. 5-Minute VPC Deploy Block */}
+      <section className="border-y border-border bg-surface-recessed/60">
+        <div className="mx-auto max-w-[1280px] px-5 py-14">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
-            <div className="lg:col-span-7 space-y-4">
-              <h2 className="font-display text-[40px] leading-[1.08] sm:text-[52px]">
-                DEPLOY INSIDE YOUR VPC IN <span className="hl-yellow">5 MINUTES.</span>
+            <div className="lg:col-span-6 space-y-4">
+              <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+                &gt;_ ZERO-TRUST DEPLOYMENT
+              </div>
+              <h2 className="font-display text-3xl text-foreground sm:text-4xl">
+                Deploy Inside Your VPC in 5 Minutes.
               </h2>
-              <p className="text-[17px] text-muted-foreground max-w-[54ch]">
-                Run the self-hosted Go proxy + PostgreSQL 16 + Valkey + PDF OCR sidecar on your own AWS Mumbai or on-prem servers. Zero customer data leaves your network.
+              <p className="text-sm text-muted-foreground max-w-[52ch]">
+                Run the self-hosted Go proxy + PostgreSQL 16 + Valkey + PDF OCR sidecar on AWS Mumbai or on-prem Kubernetes. Zero customer data leaves your network.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link to="/scanner">
@@ -487,10 +497,12 @@ export function Overview() {
                 </a>
               </div>
             </div>
-            <div className="lg:col-span-5">
-              <div className="panel-surface p-4 space-y-3 bg-muted">
+            <div className="lg:col-span-6">
+              <div className="panel-surface terminal-glow p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold uppercase text-foreground">1-COMMAND DOCKER STAGING</span>
+                  <span className="font-mono text-[11px] font-semibold uppercase text-primary">
+                    $ 1-COMMAND DOCKER STAGING
+                  </span>
                   <Button
                     size="sm"
                     variant="outline"
@@ -502,7 +514,7 @@ export function Overview() {
                     COPY
                   </Button>
                 </div>
-                <pre className="overflow-x-auto bg-card border-2 border-border p-3 font-mono text-xs text-foreground">
+                <pre className="overflow-x-auto rounded-[7px] border border-border bg-background p-3.5 font-mono text-xs leading-[1.6] text-foreground">
 {`git clone https://github.com/hudaifahwins/dpdp-shield-pro
 cd dpdp-shield-pro
 docker compose -f deploy/docker-compose.yml up -d --build
@@ -514,10 +526,13 @@ docker compose -f deploy/docker-compose.yml up -d --build
         </div>
       </section>
 
-      {/* 6. FAQ */}
-      <section className="mx-auto max-w-[1240px] px-5 py-14">
-        <h2 className="font-display text-[36px] leading-[1.02]">FREQUENTLY ASKED QUESTIONS</h2>
-        <div className="mt-6 divide-y-[3px] divide-border border-y-[3px] border-border">
+      {/* 4. FAQ */}
+      <section className="mx-auto max-w-[1280px] px-5 py-14">
+        <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-primary">
+          &gt;_ ARCHITECTURE FAQ
+        </div>
+        <h2 className="mt-1.5 font-display text-2xl text-foreground sm:text-3xl">Security &amp; Compliance Questions</h2>
+        <div className="mt-6 divide-y divide-border border-y border-border">
           {FAQS.map((item, idx) => {
             const isOpen = openFaq === idx;
             return (
@@ -529,13 +544,13 @@ docker compose -f deploy/docker-compose.yml up -d --build
                     playMicroClick(600);
                     setOpenFaq(isOpen ? null : idx);
                   }}
-                  className="flex min-h-[52px] w-full items-center justify-between gap-4 py-3 text-left font-bold text-foreground cursor-pointer hover:bg-secondary hover:text-secondary-foreground px-2"
+                  className="flex min-h-[52px] w-full items-center justify-between gap-4 py-3.5 text-left text-sm font-semibold text-foreground cursor-pointer hover:text-primary px-2 transition-colors"
                 >
                   <span>{item.q}</span>
-                  <span className="font-mono text-sm font-bold">{isOpen ? "−" : "+"}</span>
+                  <span className="font-mono text-sm text-primary">{isOpen ? "−" : "+"}</span>
                 </button>
                 {isOpen && (
-                  <p className="px-2 pb-4 text-[16px] leading-[1.55] text-muted-foreground max-w-[60ch]">
+                  <p className="px-2 pb-4 text-sm leading-[1.6] text-muted-foreground max-w-[68ch]">
                     {item.a}
                   </p>
                 )}

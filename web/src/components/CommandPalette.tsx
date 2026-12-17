@@ -26,17 +26,17 @@ export function CommandPalette({
   const navigate = useNavigate();
 
   const items: CmdItem[] = [
-    { id: "nav-overview", group: "NAVIGATE", label: "Overview — Hero & Live Traces", hint: "/", run: () => void navigate({ to: "/" }) },
-    { id: "nav-scanner", group: "NAVIGATE", label: "Audit — PII Leak Exposure Scanner & API Keys", hint: "/scanner", run: () => void navigate({ to: "/scanner" }) },
-    { id: "nav-proxy", group: "NAVIGATE", label: "Proxy — Live AI PII Firewall & Policy DSL", hint: "/proxy", run: () => void navigate({ to: "/proxy" }) },
-    { id: "nav-audit", group: "NAVIGATE", label: "Ledger — HMAC Consent Chain & Rule 8 Retention", hint: "/audit", run: () => void navigate({ to: "/audit" }) },
-    { id: "nav-redactor", group: "NAVIGATE", label: "Redactor — PDF & Image OCR Redaction", hint: "/redactor", run: () => void navigate({ to: "/redactor" }) },
-    { id: "nav-notices", group: "NAVIGATE", label: "Notices — Multilingual Rule 3 Consent & SDK", hint: "/notices", run: () => void navigate({ to: "/notices" }) },
-    { id: "nav-dsar", group: "NAVIGATE", label: "DSAR — Erasure & Grievance Queue", hint: "/dsar", run: () => void navigate({ to: "/dsar" }) },
-    { id: "nav-breaches", group: "NAVIGATE", label: "Breaches — 6h CERT-In / 72h DPDP Runbooks", hint: "/breaches", run: () => void navigate({ to: "/breaches" }) },
+    { id: "nav-overview", group: "NAV", label: "Overview — Tactical Command Deck", hint: "/", run: () => void navigate({ to: "/" }) },
+    { id: "nav-scanner", group: "NAV", label: "Audit — PII Leak Exposure Scanner & API Keys", hint: "/scanner", run: () => void navigate({ to: "/scanner" }) },
+    { id: "nav-proxy", group: "NAV", label: "Proxy — Live AI PII Firewall & Policy DSL", hint: "/proxy", run: () => void navigate({ to: "/proxy" }) },
+    { id: "nav-audit", group: "NAV", label: "Ledger — HMAC Consent Chain & Rule 8 Retention", hint: "/audit", run: () => void navigate({ to: "/audit" }) },
+    { id: "nav-redactor", group: "NAV", label: "Redactor — PDF & Image OCR Redaction", hint: "/redactor", run: () => void navigate({ to: "/redactor" }) },
+    { id: "nav-notices", group: "NAV", label: "Notices — Multilingual Rule 3 Consent & SDK", hint: "/notices", run: () => void navigate({ to: "/notices" }) },
+    { id: "nav-dsar", group: "NAV", label: "DSAR — Erasure & Grievance Queue", hint: "/dsar", run: () => void navigate({ to: "/dsar" }) },
+    { id: "nav-breaches", group: "NAV", label: "Breaches — 6h CERT-In / 72h DPDP Runbooks", hint: "/breaches", run: () => void navigate({ to: "/breaches" }) },
     {
       id: "act-verify",
-      group: "ACTIONS",
+      group: "EXEC",
       label: "Verify Cryptographic HMAC Consent Ledger",
       hint: "API",
       run: () => {
@@ -45,7 +45,7 @@ export function CommandPalette({
     },
     {
       id: "act-probe",
-      group: "ACTIONS",
+      group: "EXEC",
       label: "Fire Live PII Firewall Probe (PAN + Mobile)",
       hint: "PROXY",
       run: () => {
@@ -62,12 +62,12 @@ export function CommandPalette({
     },
     {
       id: "act-evidence",
-      group: "ACTIONS",
+      group: "EXEC",
       label: "Open Bank InfoSec Evidence Pack",
       hint: "REPORT",
       run: () => window.open("/api/v1/reports/evidence-pack", "_blank"),
     },
-    { id: "act-theme", group: "PREFERENCES", label: "Toggle Night / Light Mode", hint: "THEME", run: onToggleDark },
+    { id: "act-theme", group: "SYS", label: "Toggle Stealth Dark / Swiss Light Mode", hint: "THEME", run: onToggleDark },
   ];
 
   const filtered = items.filter(
@@ -104,28 +104,29 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-24 px-4"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 backdrop-blur-sm pt-24 px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl border-[3px] border-border bg-card shadow-[8px_8px_0_var(--border)]"
+        className="w-full max-w-xl overflow-hidden rounded-[12px] border border-primary/35 bg-card shadow-[0_24px_80px_rgba(0,0,0,0.85),0_0_32px_rgba(0,255,148,0.12)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center border-b-[3px] border-border bg-foreground px-4 py-2.5 text-background">
-          <span className="font-mono text-xs font-bold uppercase tracking-[0.08em]">
-            RAKSHAK COMMAND PALETTE // ⌘K
+        <div className="flex items-center justify-between border-b border-border bg-surface-recessed px-4 py-2.5">
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+            &gt;_ RAKSHAK COMMAND DECK
           </span>
+          <span className="font-mono text-[10px] text-muted-foreground">ESC TO CLOSE</span>
         </div>
-        <div className="p-3 border-b-[3px] border-border">
+        <div className="p-3 border-b border-border">
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a route or action (e.g. 'probe', 'ledger', 'scanner')..."
-            className="w-full bg-muted px-3 py-2.5 font-mono text-sm text-foreground border-2 border-border focus:outline-none focus:border-primary"
+            placeholder="Execute command or jump to module..."
+            className="w-full rounded-[7px] bg-surface-recessed px-3 py-2.5 font-mono text-xs text-foreground border border-border focus:outline-none focus:border-primary"
           />
         </div>
-        <div className="max-h-80 overflow-y-auto divide-y-[2px] divide-border-subtle">
+        <div className="max-h-80 overflow-y-auto divide-y divide-border-subtle">
           {filtered.length === 0 ? (
             <div className="p-4 font-mono text-xs text-muted-foreground">No matching commands.</div>
           ) : (
@@ -139,14 +140,16 @@ export function CommandPalette({
                   onClose();
                 }}
                 className={`w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer transition-colors ${
-                  i === idx ? "bg-secondary text-secondary-foreground" : "bg-card text-foreground hover:bg-muted"
+                  i === idx ? "bg-verified-soft text-foreground" : "bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                 }`}
               >
-                <div>
-                  <span className="font-mono text-[10px] font-bold uppercase text-primary mr-2">[{it.group}]</span>
-                  <span className="font-sans text-sm font-medium">{it.label}</span>
+                <div className="flex items-center gap-2.5">
+                  <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-primary">
+                    {it.group}
+                  </span>
+                  <span className="text-xs font-medium">{it.label}</span>
                 </div>
-                <span className="font-mono text-[11px] font-bold uppercase text-muted-foreground">{it.hint}</span>
+                <span className="font-mono text-[10px] uppercase text-muted-foreground">{it.hint}</span>
               </button>
             ))
           )}
