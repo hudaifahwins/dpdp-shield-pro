@@ -196,7 +196,7 @@ export function Overview() {
             <a
               href="#live-interceptor"
               onClick={() => playMicroClick(640)}
-              className="inline-flex h-[54px] w-full sm:min-w-[260px] items-center justify-center gap-2 border border-[#0A0A0A] bg-[#FAF9F6] px-8 font-mono text-[12px] font-medium tracking-[0.14em] uppercase text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FAF9F6] transition-colors"
+              className="inline-flex h-[54px] w-full sm:w-auto sm:min-w-[260px] items-center justify-center gap-2 border border-[#0A0A0A] bg-[#FAF9F6] px-8 font-mono text-[12px] font-medium tracking-[0.14em] uppercase text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-[#FAF9F6] transition-colors"
             >
               <span>→</span>
               <span>LIVE INTERCEPTOR</span>
